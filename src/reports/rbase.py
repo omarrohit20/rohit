@@ -1115,8 +1115,51 @@ def _scrip_mcap_map_crores():
     return caps
 
 
+_MCAP_EXEMPT_YEAR_HIGH_COLS = ("year5HighChange", "year2HighChange")
+_MCAP_EXEMPT_BELOW = -10.0
+
+
+@st.cache_data(ttl=3600)
+def _scrip_year_high_change_map():
+    """scrip (upper) → {year5HighChange, year2HighChange} from Nsedata.regressionhigh (cache 1h)."""
+    out: dict[str, dict] = {}
+    try:
+        proj = {"_id": 0, "scrip": 1, **{c: 1 for c in _MCAP_EXEMPT_YEAR_HIGH_COLS}}
+        for d in dbnse.regressionhigh.find({}, proj):
+            scrip = str(d.get("scrip") or "").strip().upper()
+            if scrip:
+                out[scrip] = {c: d.get(c) for c in _MCAP_EXEMPT_YEAR_HIGH_COLS}
+    except Exception:
+        pass
+    return out
+
+
+def _mcap_exempt_mask(work, keys):
+    """True where year5HighChange < -10 or year2HighChange < -10 (far below the high).
+
+    Uses the table's own columns; missing values fall back to Nsedata.regressionhigh.
+    """
+    fallback = None
+    exempt = pd.Series(False, index=work.index)
+    for col in _MCAP_EXEMPT_YEAR_HIGH_COLS:
+        if col in work.columns:
+            vals = pd.to_numeric(work[col], errors="coerce")
+        else:
+            vals = pd.Series(float("nan"), index=work.index)
+        if vals.isna().any():
+            if fallback is None:
+                fallback = _scrip_year_high_change_map()
+            filled = pd.to_numeric(keys.map(lambda k: (fallback.get(k) or {}).get(col)), errors="coerce")
+            vals = vals.fillna(filled)
+        exempt |= (vals < _MCAP_EXEMPT_BELOW).fillna(False)
+    return exempt
+
+
 def filter_df_by_exclude_mcap(df):
-    """Drop rows whose Nsedata.scrip.marketcap is above the selected ceiling(s)."""
+    """Drop rows whose Nsedata.scrip.marketcap is above the selected ceiling(s).
+
+    Rows with year5HighChange < -10 or year2HighChange < -10 are never excluded.
+    """
     ceiling = current_exclude_mcap_ceiling()
     if ceiling is None or df is None:
         return df
@@ -1131,6 +1174,8 @@ def filter_df_by_exclude_mcap(df):
     keys = work["scrip"].astype(str).str.strip().str.upper()
     caps = keys.map(mcap_map)
     keep = caps.isna() | (caps <= ceiling)
+    if not keep.all():
+        keep = keep | _mcap_exempt_mask(work, keys)
     filtered = work.loc[keep].reset_index(drop=True)
     if work is not df and hasattr(df, "copy"):
         try:
@@ -1510,7 +1555,8 @@ def render_scrip_index_sidebar():
             key=_EXCLUDE_MCAP_KEY,
             on_change=persist_sidebar_prefs,
             help="Hide rows whose Nsedata.scrip.marketcap is above the chosen threshold(s). "
-            "With multiple picks, the lowest threshold wins. Saved in Nsedata.reports_sidebar_prefs.",
+            "With multiple picks, the lowest threshold wins. Stocks with year5HighChange < -10 or "
+            "year2HighChange < -10 are always kept. Saved in Nsedata.reports_sidebar_prefs.",
         )
         mcap_ceiling = current_exclude_mcap_ceiling()
         if mcap_ceiling is not None:
