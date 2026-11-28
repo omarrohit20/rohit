@@ -6,6 +6,14 @@ import pandas as pd
 
 # Run the autorefresh approximately every 30000 milliseconds (30 seconds)
 
+def _empty_if_first_at_10(df):
+    """Return an empty frame (same columns) when the first row's systemtime starts with '10:'."""
+    if df is None or df.empty or 'systemtime' not in df.columns:
+        return df
+    if str(df['systemtime'].iloc[0]).strip().startswith('10:'):
+        return df.iloc[0:0]
+    return df
+
 def main():
     st_autorefresh(interval=30000, key="data_refresher")
 
@@ -789,7 +797,7 @@ def main():
                 ]
         except KeyError as e:
             pass
-        rb.render(st, filtered_df, 'Supertrend Morning Buy', color='LG', height=200, renderf10buy00=True)
+        rb.render(st, _empty_if_first_at_10(filtered_df), 'Supertrend Morning Buy', color='LG', height=200, renderf10buy00=True)
     with col1:
         df = rb.getdf('09_30:checkChartBuy/Sell-morningDown(LastDaybeforeGT0-OR-MidacpCrossedMorningHigh)')
         filtered_df = df
@@ -816,7 +824,7 @@ def main():
                 ]
         except KeyError as e:
             pass
-        rb.render(st, filtered_df, 'Crossed 2 Day Highs', color='LG', height=200, renderf10buy00=True)
+        rb.render(st, _empty_if_first_at_10(filtered_df), 'Crossed 2 Day Highs', color='LG', height=200, renderf10buy00=True)
     with col2:
         df = rb.getdf('crossed-day-high')
         filtered_df = df
@@ -841,7 +849,7 @@ def main():
                 ]
         except KeyError as e:
             pass
-        rb.render(st, filtered_df, 'Crossed Day Highs', color='LG', height=200, renderf10buy00=True)
+        rb.render(st, _empty_if_first_at_10(filtered_df), 'Crossed Day Highs', color='LG', height=200, renderf10buy00=True)
     with col3:
         df = rb.getdf('supertrend-morning-sell')
         filtered_df = df
@@ -866,7 +874,7 @@ def main():
                 ]
         except KeyError as e:
             pass
-        rb.render(st, filtered_df, 'Supertrend Morning Sell', color='LG', height=200, renderf10sell00=True)
+        rb.render(st, _empty_if_first_at_10(filtered_df), 'Supertrend Morning Sell', color='LG', height=200, renderf10sell00=True)
     with col4:
         df = rb.getdf('09_30:checkChartSell/Buy-morningup(LastDaybeforeLT0-OR-MidacpCrossedMorningLow)')
         filtered_df = df
@@ -893,7 +901,7 @@ def main():
                 ]
         except KeyError as e:
             pass
-        rb.render(st, filtered_df, 'Crossed 2 Day Lows', color='LG', height=200, renderf10sell00=True)
+        rb.render(st, _empty_if_first_at_10(filtered_df), 'Crossed 2 Day Lows', color='LG', height=200, renderf10sell00=True)
     with col5:
         df = rb.getdf('crossed-day-low')
         filtered_df = df
@@ -919,7 +927,7 @@ def main():
                 ]
         except KeyError as e:
             pass
-        rb.render(st, filtered_df, 'Crossed Day Lows', color='LG', height=200, renderf10sell00=True)
+        rb.render(st, _empty_if_first_at_10(filtered_df), 'Crossed Day Lows', color='LG', height=200, renderf10sell00=True)
 
 
     col0, col1, col2, col3, col4, col5 = st.columns(6)
@@ -944,7 +952,7 @@ def main():
                 ]
         except KeyError as e:
             pass
-        rb.render(st, filtered_df, 'Supertrend Morning Buy', color='LG', height=200, renderf10buy00=True)
+        rb.render(st, _empty_if_first_at_10(filtered_df), 'Supertrend Morning Buy', color='LG', height=200, renderf10buy00=True)
     with col1:
         df = rb.getdf('09_30:checkChartBuy/Sell-morningDown(LastDaybeforeGT0-OR-MidacpCrossedMorningHigh)')
         filtered_df = df
@@ -964,7 +972,7 @@ def main():
                 ]
         except KeyError as e:
             pass
-        rb.render(st, filtered_df, 'Crossed 2 Day Highs', height=200, renderf10buy00=True)
+        rb.render(st, _empty_if_first_at_10(filtered_df), 'Crossed 2 Day Highs', height=200, renderf10buy00=True)
     with col2:
         df = rb.getdf('crossed-day-high')
         filtered_df = df
@@ -985,7 +993,7 @@ def main():
                 ]
         except KeyError as e:
             pass
-        rb.render(st, filtered_df, 'Crossed Day Highs', height=200, renderf10buy00=True)
+        rb.render(st, _empty_if_first_at_10(filtered_df), 'Crossed Day Highs', height=200, renderf10buy00=True)
     with col3:
         df = rb.getdf('supertrend-morning-sell')
         filtered_df = df
@@ -1007,7 +1015,7 @@ def main():
                 ]
         except KeyError as e:
             pass
-        rb.render(st, filtered_df, 'Supertrend Morning Sell', color='LG', height=200, renderf10sell00=True)
+        rb.render(st, _empty_if_first_at_10(filtered_df), 'Supertrend Morning Sell', color='LG', height=200, renderf10sell00=True)
     with col4:
         df = rb.getdf('09_30:checkChartSell/Buy-morningup(LastDaybeforeLT0-OR-MidacpCrossedMorningLow)')
         filtered_df = df
@@ -1027,7 +1035,7 @@ def main():
                 ]
         except KeyError as e:
             pass
-        rb.render(st, filtered_df, 'Crossed 2 Day Lows', height=200, renderf10sell00=True)
+        rb.render(st, _empty_if_first_at_10(filtered_df), 'Crossed 2 Day Lows', height=200, renderf10sell00=True)
     with col5:
         df = rb.getdf('crossed-day-low')
         filtered_df = df
@@ -1049,7 +1057,7 @@ def main():
                 ]
         except KeyError as e:
             pass
-        rb.render(st, filtered_df, 'Crossed Day Lows', height=200, renderf10sell00=True)
+        rb.render(st, _empty_if_first_at_10(filtered_df), 'Crossed Day Lows', height=200, renderf10sell00=True)
 
     
     st.divider()
