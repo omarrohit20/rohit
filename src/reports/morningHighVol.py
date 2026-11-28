@@ -583,6 +583,122 @@ def main():
     st.divider()
     st.divider()
 
+    col1, col3 = st.columns(2)
+    with col1:
+        df = rb.getintersectdf('morning-volume-breakout-sell', 'movingavg_crossed_down')
+        notallowed = rb.news_sentiment_scrips('Bullish')
+        filtered_df = df
+        try:
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                # (~keys.isin(notallowed)) &
+                ((df['forecast_day_PCT10_change'] < -2) | (df['forecast_day_PCT7_change'] < -2) | (df['forecast_day_PCT5_change'] < -2)) &
+                # (
+                #     (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) 
+                # ) &
+                # (df['PCT_day_change'] < -0.2) &
+                (df['PCT_day_change'] < -3) 
+                # &
+                # (
+                #     (df['week2LowChange'] < 0) |
+                #     (df['forecast_day_PCT10_change'] < 0) |
+                #     (df['forecast_day_PCT10_change'] > 4) |
+                #     (((df['PCT_day_change_pre1']) > 1.5) & ((df['PCT_day_change_pre2']) > 1.5))
+                # )
+                # &
+                # (
+                #     (df['yearLowChange'] > 30) |
+                #     (df['month3LowChange'] > 10) |
+                #     (df['monthLowChange'] > 0)
+                # )
+                ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'MayReversalBuy : movingavg_crossed_down', height=150, color='LG')
+    with col3:
+        df = rb.getintersectdf('morning-volume-breakout-buy', 'movingavg_crossed_up')
+        notallowed = rb.news_sentiment_scrips('Bearish')
+        filtered_df = df
+        try:
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                # (~keys.isin(notallowed)) &
+                ((df['forecast_day_PCT10_change'] > 2) | (df['forecast_day_PCT7_change'] > 2) | (df['forecast_day_PCT5_change'] > 2)) &
+                # (
+                #     (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) 
+                # ) &
+                (df['PCT_day_change'] > 3) 
+                # &
+                # (
+                #     (df['week2HighChange'] > 0) |
+                #     (df['forecast_day_PCT10_change'] > 0) |
+                #     (df['forecast_day_PCT10_change'] < -4) |
+                #     (((df['PCT_day_change_pre1']) < -1.5) & ((df['PCT_day_change_pre2']) < -1.5))
+                # )
+                # &
+                # (
+                #     (df['yearHighChange'] < -30) |
+                #     (df['month3HighChange'] < -10) |
+                #     (df['monthHighChange'] < 0)
+                # )
+                ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'MayReversalSell : movingavg_crossed_up', height=150, color='LG')
+    
+    
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        df = rb.getdf('breakout-morning-sell-01')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                ((df['PCT_day_change'] > 1) & (df['PCT_day_change_pre1'] > 1) & (df['PCT_day_change_pre2'] > 1)) &
+                ((df['forecast_day_PCT10_change'] < 1) | (df['forecast_day_PCT7_change'] < 1) | (df['forecast_day_PCT5_change'] < 1)) &
+                (~df['systemtime'].str.contains('09:1', case=False, regex=True, na=False))
+                ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'MayReversalBuy : breakout-morning-sell-01', height=200)
+    with col2:
+        df = rb.getdf('breakout-morning-sell-02')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                ((df['PCT_day_change'] > 1) & (df['PCT_day_change_pre1'] > 1) & (df['PCT_day_change_pre2'] > 1)) &
+                ((df['forecast_day_PCT10_change'] < 1) | (df['forecast_day_PCT7_change'] < 1) | (df['forecast_day_PCT5_change'] < 1)) &
+                (~df['systemtime'].str.contains('09:1', case=False, regex=True, na=False))
+                ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'MayReversalBuy : breakout-morning-sell-02', height=200)
+    with col3:
+        df = rb.getdf('breakout-morning-buy-01')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                ((df['PCT_day_change'] < -1) & (df['PCT_day_change_pre1'] < -1) & (df['PCT_day_change_pre2'] < -1)) &
+                ((df['forecast_day_PCT10_change'] > -1) | (df['forecast_day_PCT7_change'] > -1) | (df['forecast_day_PCT5_change'] > -1)) &
+                (~df['systemtime'].str.contains('09:1', case=False, regex=True, na=False))
+                ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'MayReversalSell : breakout-morning-buy-01', height=200)
+    with col4:
+        df = rb.getdf('breakout-morning-buy-02')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                ((df['PCT_day_change'] < -1) & (df['PCT_day_change_pre1'] < -1) & (df['PCT_day_change_pre2'] < -1)) &
+                ((df['forecast_day_PCT10_change'] > -1) | (df['forecast_day_PCT7_change'] > -1) | (df['forecast_day_PCT5_change'] > -1)) &
+                (~df['systemtime'].str.contains('09:1', case=False, regex=True, na=False))
+                ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'MayReversalSell : breakout-morning-buy-02', height=200)
+
+
+
     col1, col2 = st.columns(2)
     with col1:
         df = rb._filter_scan_news(rb.getintersectdf_ml('regressionhigh', 'regressionlow'), 'Bullish')

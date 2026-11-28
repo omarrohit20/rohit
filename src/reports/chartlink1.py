@@ -1759,13 +1759,18 @@ def main():
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
                 (~keys.isin(notallowed)) &
-                ((df['forecast_day_PCT10_change'] > 2) | (df['forecast_day_PCT7_change'] > 2) | (df['forecast_day_PCT5_change'] > 2)) &
-                (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) &
-                (df['PCT_day_change'] > 0.2) 
+                ((df['forecast_day_PCT10_change'] > 2) | (df['forecast_day_PCT7_change'] > 2) | (df['forecast_day_PCT5_change'] > 2) | (df['forecast_day_PCT10_change'] < -4)) &
+                (
+                    (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) |
+                    (df['forecast_day_PCT10_change'] < -4)
+                ) &
+                (df['PCT_day_change'] > 0.2) &
+                (df['PCT_day_change'] < 2) 
                 &
                 (
                     (df['week2HighChange'] > 0) |
                     (df['forecast_day_PCT10_change'] > 0) |
+                    (df['forecast_day_PCT10_change'] < -4) |
                     (((df['PCT_day_change_pre1']) < -1.5) & ((df['PCT_day_change_pre2']) < -1.5))
                 )
                 &
@@ -1786,13 +1791,18 @@ def main():
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
                 (~keys.isin(notallowed)) &
-                ((df['forecast_day_PCT10_change'] < -2) | (df['forecast_day_PCT7_change'] < -2) | (df['forecast_day_PCT5_change'] < 2)) &
-                (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) &
-                (df['PCT_day_change'] < -0.2) 
+                ((df['forecast_day_PCT10_change'] < -2) | (df['forecast_day_PCT7_change'] < -2) | (df['forecast_day_PCT5_change'] < 2) | (df['forecast_day_PCT10_change'] > 4)) &
+                (
+                    (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) |
+                    (df['forecast_day_PCT10_change'] > 4)
+                ) &
+                (df['PCT_day_change'] < -0.2) &
+                (df['PCT_day_change'] > -2) 
                 &
                 (
                     (df['week2LowChange'] < 0) |
                     (df['forecast_day_PCT10_change'] < 0) |
+                    (df['forecast_day_PCT10_change'] > 4) |
                     (((df['PCT_day_change_pre1']) > 1.5) & ((df['PCT_day_change_pre2']) > 1.5))
                 )
                 &
@@ -1805,7 +1815,6 @@ def main():
         except KeyError as e:
             print("")
         rb.render(st, filtered_df, 'morning-volume-breakout-sell : movingavg_crossed_down', height=150, color='LG')
-    
     
     col0, col1, col2, col3, col4, col5 = st.columns(6)
     with col0:
@@ -1917,7 +1926,6 @@ def main():
         else:
             rb.render(st, empty_df, 'Crossed Day Lows', color='LG', renderf10sell00=True)
 
-    
     col1, col2, col3, col4 = st.columns(4)
     with col1:
         df = rb.getdf('breakout-morning-buy-01')
