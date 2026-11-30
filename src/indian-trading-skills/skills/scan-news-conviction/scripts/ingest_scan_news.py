@@ -32,6 +32,45 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "skills" / "india-news-tracker" / "scripts"))
 import news_fetcher as nf  # noqa: E402
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import finbert_sentiment as fb  # noqa: E402
+
+# Headline sentiment backend. Module default stays "keyword" so other skills that
+# import this module (scan-news-conviction-futures) are unchanged; this script's
+# main() switches to "finbert" via --sentiment (default finbert).
+SENTIMENT_BACKEND = "keyword"
+
+
+def article_sentiment(title: str, summary: str = "") -> str:
+    """Bullish/Bearish/Neutral for one headline using the active backend."""
+    if SENTIMENT_BACKEND == "finbert":
+        label = fb.classify(title or summary or "")
+        if label:
+            return label
+    return nf.detect_sentiment(title or "", summary or "")
+
+
+def _relabel_article(article: dict) -> bool:
+    """Re-score sentiment in place; nudge impact by the sentiment +1 rule. True if changed."""
+    old = article.get("sentiment") or "Neutral"
+    new = article_sentiment(article.get("title") or "", article.get("summary") or "")
+    if new == old:
+        return False
+    article["sentiment"] = new
+    try:
+        impact = int(article.get("impact_score") or 0)
+    except (TypeError, ValueError):
+        impact = 0
+    if impact:
+        was_dir = old in ("Bullish", "Bearish")
+        is_dir = new in ("Bullish", "Bearish")
+        if was_dir and not is_dir:
+            impact -= 1
+        elif is_dir and not was_dir:
+            impact += 1
+        article["impact_score"] = min(10, max(1, impact))
+    return True
+
 DEFAULT_URI = "mongodb://localhost:27017"
 SCAN_DB = "Nsedata"
 TARGET_COLLECTION = "scrip_news"
@@ -289,7 +328,7 @@ COMPANY_SUFFIX_RE = re.compile(
 SCRIP_COLLECTION = "scrip"
 # Weekly 2H/2L scans: drop cash names; keep futures. Other tables keep everyone.
 FUTURES_ONLY_TABLES = frozenset({"breakoutW2HR", "breakoutW2LR"})
-MAX_SCRIPS = 499  # hard cap: less than 500; futures are never dropped to meet it
+MAX_SCRIPS = 499  # hard cap: less than 500
 
 
 def _norm_scrip(value: Any) -> str | None:
@@ -1108,17 +1147,26 @@ def media_tv_scan_tables(meta: dict, universe_tag: str = FUTURES_SKILL_TAG) -> l
 
 
 def collect_scrips(
-    client: MongoClient, days: int, futures: set[str] | None = None
+    client: MongoClient,
+    days: int,
+    futures: set[str] | None = None,
+    *,
+    exclude_futures: bool = False,
 ) -> tuple[dict[str, dict], dict[str, int]]:
-    """Scan-table universe. Non-futures are excluded only from breakoutW2HR / breakoutW2LR.
+    """Scan-table universe.
 
-    Every futures scrip is merged in so the futures list is never excluded.
+    Default (used by the media-TV batch): non-futures are excluded only from
+    breakoutW2HR / breakoutW2LR, and every futures scrip is merged in.
+
+    exclude_futures=True (scan-news-conviction main run): futures scrips are
+    dropped from every table (scan-news-conviction-futures covers them), the
+    W2HR/W2LR futures-only rule is off, and the futures list is not merged in.
     """
     if futures is None:
         futures = futures_scrip_set(client)
     db = client[SCAN_DB]
     found: dict[str, dict] = {}
-    stats = {"w2_non_futures_skipped": 0}
+    stats = {"w2_non_futures_skipped": 0, "futures_skipped": 0}
     query = _date_cutoff_query(days)
     for table in SCAN_TABLES:
         coll = db[table]
@@ -1129,7 +1177,11 @@ def collect_scrips(
             scrip = _norm_scrip(doc.get("scrip"))
             if not scrip:
                 continue
-            if table in FUTURES_ONLY_TABLES and scrip not in futures:
+            if exclude_futures:
+                if scrip in futures:
+                    stats["futures_skipped"] += 1
+                    continue
+            elif table in FUTURES_ONLY_TABLES and scrip not in futures:
                 stats["w2_non_futures_skipped"] += 1
                 continue
             rec = found.setdefault(scrip, {"industry": "", "company": "", "scan_tables": set()})
@@ -1137,6 +1189,9 @@ def collect_scrips(
             ind = doc.get("industry")
             if ind and not rec["industry"]:
                 rec["industry"] = str(ind).strip()
+    if exclude_futures:
+        _enrich_company_names(client, found)
+        return found, stats
     for doc in db[SCRIP_COLLECTION].find(
         {"futures": "Yes"}, {"scrip": 1, "industry": 1, "company": 1}
     ):
@@ -1215,7 +1270,7 @@ def _entry_published(entry: Any) -> str:
 
 def _as_article(title, summary, link, source, published, kind_hint: str) -> dict:
     event_type = nf.classify_event(title, summary)
-    sentiment = nf.detect_sentiment(title, summary)
+    sentiment = article_sentiment(title, summary)
     sectors = nf.detect_sectors(title, summary)
     ni = nf.NewsItem(
         title=title,
@@ -2688,13 +2743,22 @@ def print_futures_skill_purge(
         )
 
 
-def recompute_scrip_news(coll) -> dict[str, int]:
-    """Recalculate overall_sentiment / conviction; apply regulatory + sectoral rules."""
-    counts = {"checked": 0, "updated": 0, "unchanged": 0}
+def recompute_scrip_news(coll, relabel: bool = False) -> dict[str, int]:
+    """Recalculate overall_sentiment / conviction; apply regulatory + sectoral rules.
+
+    relabel=True re-scores each stored headline's sentiment with the active backend first.
+    """
+    counts = {"checked": 0, "updated": 0, "unchanged": 0, "relabeled": 0}
     now = datetime.now()
     for doc in coll.find({}):
         counts["checked"] += 1
-        full = drop_regulatory_unless_high_conviction(articles_from_doc(doc))
+        stored = articles_from_doc(doc)
+        n_relabeled = 0
+        if relabel:
+            stored = [dict(a) for a in stored]
+            n_relabeled = sum(1 for a in stored if _relabel_article(a))
+            counts["relabeled"] += n_relabeled
+        full = drop_regulatory_unless_high_conviction(stored)
         articles = articles_for_overall_sentiment(full)
         sentiment = overall_sentiment(articles)
         conviction = conviction_for(articles, sentiment)
@@ -2708,6 +2772,7 @@ def recompute_scrip_news(coll) -> dict[str, int]:
         same_regulatory = prev_regulatory == len(regulatory)
         if (
             same_score
+            and not n_relabeled
             and same_sectoral
             and same_regulatory
             and len(doc.get("articles") or []) == len(articles)
@@ -2740,6 +2805,63 @@ def recompute_scrip_news(coll) -> dict[str, int]:
     return counts
 
 
+def compare_sentiment_backends(coll, samples: int = 25) -> None:
+    """Read-only: keyword vs FinBERT on stored scrip_news headlines; no writes."""
+    global SENTIMENT_BACKEND
+    docs = list(coll.find({}))
+    pairs: list[tuple[str, dict]] = []
+    for doc in docs:
+        for a in articles_from_doc(doc):
+            if a.get("title"):
+                pairs.append((str(doc.get("scrip") or ""), a))
+    titles = [a.get("title") or "" for _, a in pairs]
+    print(f"Comparing {len(titles)} stored headlines across {len(docs)} scrips (no writes)")
+    fin = [f or "Neutral" for f in fb.classify_many(titles)]
+    kw = [nf.detect_sentiment(a.get("title") or "", a.get("summary") or "") for _, a in pairs]
+    labels = ["Bullish", "Neutral", "Bearish"]
+    matrix = {(k, f): 0 for k in labels for f in labels}
+    for k, f in zip(kw, fin):
+        matrix[(k, f)] = matrix.get((k, f), 0) + 1
+    agree = sum(matrix[(lab, lab)] for lab in labels)
+    pct = f" ({100 * agree / len(titles):.1f}%)" if titles else ""
+    print(f"\nHeadline agreement: {agree}/{len(titles)}{pct}")
+    print("rows=keyword, cols=finbert " + "  ".join(f"{lab:>8}" for lab in labels))
+    for k in labels:
+        print(f"{k:>26} " + "  ".join(f"{matrix[(k, f)]:>8}" for f in labels))
+    shown = 0
+    print(f"\nSample disagreements (max {samples}):")
+    for (scrip, a), k, f in zip(pairs, kw, fin):
+        if k != f and shown < samples:
+            print(f"  {scrip:<12} kw={k:<8} fin={f:<8} {str(a.get('title'))[:110]}")
+            shown += 1
+    # Per-scrip overall sentiment / conviction under each backend.
+    changed = 0
+    moves: dict[str, int] = {}
+    saved = SENTIMENT_BACKEND
+    try:
+        for doc in docs:
+            base = articles_from_doc(doc)
+            res = {}
+            for backend in ("keyword", "finbert"):
+                SENTIMENT_BACKEND = backend
+                arts = [dict(a) for a in base]
+                for a in arts:
+                    _relabel_article(a)
+                arts = articles_for_overall_sentiment(drop_regulatory_unless_high_conviction(arts))
+                sent = overall_sentiment(arts)
+                res[backend] = (sent, conviction_for(arts, sent))
+            if res["keyword"] != res["finbert"]:
+                changed += 1
+                key = (f"{res['keyword'][0]}/{res['keyword'][1]} -> "
+                       f"{res['finbert'][0]}/{res['finbert'][1]}")
+                moves[key] = moves.get(key, 0) + 1
+    finally:
+        SENTIMENT_BACKEND = saved
+    print(f"\nScrips whose sentiment/conviction would change: {changed}/{len(docs)}")
+    for key, n in sorted(moves.items(), key=lambda kv: -kv[1])[:20]:
+        print(f"  {n:>4}  {key}")
+
+
 def _configure_stdio() -> None:
     """Avoid Windows cp1252 crashes on rupee/en-dash in headline digest."""
     for stream in (sys.stdout, sys.stderr):
@@ -2757,7 +2879,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="scan-news-conviction ingest")
     parser.add_argument("--uri", default=DEFAULT_URI)
     parser.add_argument("--days", type=int, default=5, help="Scan-table lookback")
-    parser.add_argument("--news-days", type=int, default=7, help="Max headline age")
+    parser.add_argument(
+        "--company-news-days",
+        type=int,
+        default=DEFAULT_FUTURES_COMPANY_NEWS_DAYS,
+        help="Write when published headlines from these days are new (2 = today + yesterday); "
+        "also board/results/dividend dated today or tomorrow",
+    )
+    parser.add_argument(
+        "--news-days",
+        type=int,
+        default=7,
+        help="Unused (kept for old callers; headline window is --company-news-days)",
+    )
     parser.add_argument("--min-impact", type=int, default=4)
     parser.add_argument("--sleep", type=float, default=0.35)
     parser.add_argument("--scrips", default="")
@@ -2765,7 +2899,7 @@ def main() -> None:
         "--limit",
         type=int,
         default=MAX_SCRIPS,
-        help=f"Max scrips (default {MAX_SCRIPS}, always < 500). Futures are never dropped.",
+        help=f"Max scrips (default {MAX_SCRIPS}, always < 500). Futures are excluded.",
     )
     parser.add_argument(
         "--recompute-only",
@@ -2778,15 +2912,49 @@ def main() -> None:
         default=DEFAULT_FUTURES_RETAIN_DAYS,
         help="Delete futures-skill-only scrip_news rows older than this (breakout-tagged rows kept)",
     )
+    parser.add_argument(
+        "--sentiment",
+        choices=("finbert", "keyword"),
+        default="finbert",
+        help="Headline sentiment: local FinBERT (default, no API/tokens) or keyword rules",
+    )
+    parser.add_argument(
+        "--compare-sentiment",
+        action="store_true",
+        help="Read-only: compare keyword vs FinBERT on stored scrip_news headlines and exit",
+    )
+    parser.add_argument(
+        "--skip-media-tv",
+        action="store_true",
+        help="Skip end-of-run CNBC/Zee/ET batched media pass",
+    )
     args = parser.parse_args()
+
+    global SENTIMENT_BACKEND
+    SENTIMENT_BACKEND = args.sentiment
+    if args.sentiment == "finbert" or args.compare_sentiment:
+        print(f"Loading FinBERT ({fb.MODEL_NAME}) on CPU ...")
+        if not fb.available():
+            if args.compare_sentiment:
+                parser.error(f"--compare-sentiment needs FinBERT: {fb.load_error()}")
+            print(f"FinBERT unavailable ({fb.load_error()}); falling back to keyword sentiment")
+            SENTIMENT_BACKEND = "keyword"
+    print(f"Sentiment backend: {SENTIMENT_BACKEND}")
+
+    if args.compare_sentiment:
+        client = MongoClient(args.uri, serverSelectionTimeoutMS=8000)
+        client.admin.command("ping")
+        compare_sentiment_backends(client[SCAN_DB][TARGET_COLLECTION])
+        client.close()
+        return
 
     now = datetime.now()
     regulatory_pool = None
     if not args.recompute_only:
         try:
             check_news_source_connectivity()
-            regulatory_pool = dedupe_fresh(
-                fetch_regulatory_sector_news(args.sleep), args.news_days, now
+            regulatory_pool = dedupe_fresh_calendar(
+                fetch_regulatory_sector_news(args.sleep), args.company_news_days, now
             )
         except nf.FeedFetchError as exc:
             parser.error(str(exc))
@@ -2807,9 +2975,10 @@ def main() -> None:
             f"count >= {MIN_SECTORAL_FOR_SENTIMENT}; company, analyst, and regulatory "
             f"(High conviction, impact >= {REGULATORY_SECTOR_MIN_IMPACT}) always count"
         )
-        counts = recompute_scrip_news(coll)
+        counts = recompute_scrip_news(coll, relabel=SENTIMENT_BACKEND == "finbert")
         print(
             f"\nDone. checked={counts['checked']} updated={counts['updated']} "
+            f"relabeled_headlines={counts['relabeled']} "
             f"unchanged={counts['unchanged']} purged_futures_skill={purge_count} "
             f"collection={SCAN_DB}.{TARGET_COLLECTION}"
         )
@@ -2817,7 +2986,9 @@ def main() -> None:
         return
 
     futures = futures_scrip_set(client)
-    universe, collect_stats = collect_scrips(client, args.days, futures)
+    universe, collect_stats = collect_scrips(
+        client, args.days, futures, exclude_futures=True
+    )
     if args.scrips:
         want = {_norm_scrip(s) for s in args.scrips.split(",") if _norm_scrip(s)}
         universe = {k: v for k, v in universe.items() if k in want}
@@ -2826,75 +2997,185 @@ def main() -> None:
     raw_count = len(universe)
     universe, trimmed = cap_universe(universe, futures, cap)
     scrips = sorted(universe.keys())
-    n_fut = sum(1 for s in scrips if s in futures)
 
     print("Skill: scan-news-conviction")
     print(f"Scan tables: {', '.join(SCAN_TABLES)}")
     print(
-        f"W2HR/W2LR: futures only (skipped non-futures rows: "
-        f"{collect_stats['w2_non_futures_skipped']})"
+        f"Futures excluded (covered by scan-news-conviction-futures): "
+        f"skipped {collect_stats['futures_skipped']} scan-table rows"
     )
-    print(f"Cap: {cap} (<500); futures list never excluded")
+    print(f"Cap: {cap} (<500)")
     print(
         f"Scrips (last {args.days}d): {len(scrips)} "
-        f"(raw={raw_count} trimmed_non_futures={trimmed} futures={n_fut})"
+        f"(raw={raw_count} trimmed={trimmed})"
     )
-    counts = {"insert": 0, "update": 0, "overwrite": 0, "skip_empty": 0}
-    processed: list[dict[str, Any]] = []
-
+    print(
+        f"Write when new company/analyst/regulatory headline in last {args.company_news_days} "
+        "calendar days (today/yesterday) or board/results/dividend event dated today or tomorrow"
+    )
+    print(
+        "Headlines: company + analyst + regulatory (high exposure); company name in title "
+        "for news/analyst; no sectoral; new headlines appended to stored ones"
+    )
+    print(f"Writes only: {SCAN_DB}.{TARGET_COLLECTION}")
     print(
         f"Regulatory pool: {len(regulatory_pool)} headlines "
-        f"(high-exposure scrips only; stored if conviction=High, impact>={REGULATORY_SECTOR_MIN_IMPACT})"
+        f"(impact>={REGULATORY_SECTOR_MIN_IMPACT}, stored if High conviction)"
     )
+
+    existing_by_scrip = {
+        _norm_scrip(d.get("scrip")): d
+        for d in coll.find({"scrip": {"$in": scrips}})
+        if _norm_scrip(d.get("scrip"))
+    }
+    counts = {"insert": 0, "update": 0, "overwrite": 0}
+    processed: list[dict[str, Any]] = []
+    skipped: list[str] = []
+    errors: list[tuple[str, str]] = []
 
     for i, scrip in enumerate(scrips, 1):
         meta = universe[scrip]
-        tables = sorted(meta["scan_tables"])
+        existing = existing_by_scrip.get(scrip)
+        tables = sorted(
+            set(meta["scan_tables"])
+            | {str(t) for t in ((existing or {}).get("scan_tables") or []) if t}
+        )
         industry = meta.get("industry") or ""
         company = meta.get("company") or ""
-        print(f"[{i}/{len(scrips)}] {scrip} ({', '.join(tables)})")
-        raw = scrape_scrip(scrip, industry, args.days, args.sleep, company=company)
-        raw.extend(apply_regulatory_news_for_scrip(regulatory_pool, scrip, company))
-        cleaned = select_high_impact(dedupe_fresh(raw, args.news_days, now), args.min_impact)
-        scoring_cleaned = articles_for_overall_sentiment(
-            drop_regulatory_unless_high_conviction(cleaned)
-        )
-        if not scoring_cleaned:
-            existing = coll.find_one({"scrip": scrip})
-            retained = retain_recent_stored_articles(existing, [], args.news_days, now)
-            if retained:
-                cleaned = retained
-                print(
-                    f"    no fresh headlines; preserving {len(cleaned)} stored item(s) "
-                    f"within {args.news_days} days"
-                )
-        action = upsert_scrip(
-            coll, scrip, industry, tables, cleaned, news_days=args.news_days
-        )
-        counts[action] = counts.get(action, 0) + 1
-        row = summary_row(
-            scrip,
-            industry,
-            tables,
-            articles_for_overall_sentiment(
-                drop_regulatory_unless_high_conviction(cleaned)
-            ),
-            action,
-        )
-        processed.append(row)
-        print(
-            f"    {action}  items={row['items']}  sentiment={row['sentiment']}  "
-            f"conviction={row['conviction']}"
-        )
+        print(f"[{i}/{len(scrips)}] {scrip} ({', '.join(sorted(meta['scan_tables']))})")
+        try:
+            raw = fetch_futures_company_analyst_news(scrip, args.sleep, company=company)
+            raw.extend(apply_regulatory_news_for_scrip(regulatory_pool, scrip, company))
+            fresh_arts = dedupe_fresh_calendar(raw, args.company_news_days, now)
+            before = len(fresh_arts)
+            filtered = filter_futures_company_news(
+                fresh_arts, scrip, company, existing, now, args.company_news_days
+            )
+            dropped = before - len(filtered)
+            cleaned = select_futures_company_news(filtered, args.min_impact, now)
+            merged = merge_stored_and_new_articles(existing, cleaned)
+            # No sectoral news in this skill: drop any stored from older runs.
+            merged = [a for a in merged if a.get("kind") != "sectoral"]
+            merged = drop_regulatory_unless_high_conviction(merged)
+            before_keys = stored_futures_headline_title_keys(existing)
+            new_items = [
+                a for a in merged if _title_key(a.get("title") or "") not in before_keys
+            ]
+            if not futures_should_write(new_items, merged, now):
+                skipped.append(scrip)
+                note = f" ({dropped} dropped: filter/conviction/already stored)" if dropped else ""
+                print(f"    skip: no new storable headline{note}")
+                continue
+            if dropped:
+                print(f"    dropped {dropped} headline(s) (filter/already stored/generic)")
+            action = upsert_scrip(coll, scrip, industry, tables, merged)
+            counts[action] = counts.get(action, 0) + 1
+            row = summary_row(scrip, industry, tables, merged, action)
+            row["new_articles"] = list(new_items)
+            processed.append(row)
+            n_reg = sum(1 for a in new_items if a.get("kind") == REGULATORY_KIND)
+            print(
+                f"    {action}  new={len(new_items)} (reg={n_reg}) total={row['items']}  "
+                f"sentiment={row['sentiment']}  conviction={row['conviction']}"
+            )
+        except Exception as exc:
+            errors.append((scrip, str(exc)))
+            print(f"    ERROR: {exc}", file=sys.stderr)
 
-    print(
-        f"\nDone. insert={counts['insert']} update={counts['update']} "
-        f"overwrite={counts['overwrite']} skip_empty={counts['skip_empty']} "
-        f"purged_futures_skill={purge_count} "
-        f"collection={SCAN_DB}.{TARGET_COLLECTION}"
+    if not args.skip_media_tv:
+        media_universe = collect_media_tv_universe(client)
+        print(f"\nMEDIA TV BATCH map: all Nsedata.scrip ({len(media_universe)} symbols)")
+        media_counts, media_processed, media_errors = apply_futures_media_tv_batch(
+            coll,
+            media_universe,
+            now=now,
+            min_impact=args.min_impact,
+            sleep_s=args.sleep,
+        )
+        for key in ("insert", "update", "overwrite"):
+            counts[key] = counts.get(key, 0) + media_counts.get(key, 0)
+        processed.extend(media_processed)
+        errors.extend(media_errors)
+        if media_processed:
+            print_media_tv_summary_and_news(
+                now=now, counts=media_counts, processed=media_processed, errors=media_errors
+            )
+
+    print_scan_run_summary(
+        now=now,
+        scrip_count=len(scrips),
+        skipped=skipped,
+        processed=processed,
+        errors=errors,
+        counts=counts,
+        purge_count=purge_count,
+        company_news_days=args.company_news_days,
     )
-    print_news_digest(processed, skill_name="scan-news-conviction")
     client.close()
+
+
+def print_scan_run_summary(
+    *,
+    now: datetime,
+    scrip_count: int,
+    skipped: list[str],
+    processed: list[dict[str, Any]],
+    errors: list[tuple[str, str]],
+    counts: dict[str, int],
+    purge_count: int,
+    company_news_days: int,
+    skill_name: str = "scan-news-conviction",
+) -> None:
+    """Futures-style SUMMARY + NEWS DIGEST + HIGH CONVICTION GIST."""
+    from collections import Counter
+
+    sent = Counter(p["sentiment"] for p in processed)
+    conv = Counter(p["conviction"] for p in processed)
+    high = [p for p in processed if p["conviction"] == "High"]
+    directional = [
+        p
+        for p in processed
+        if p["sentiment"] in ("Bullish", "Bearish") and p["conviction"] in ("High", "Med")
+    ]
+    bar = "=" * 72
+    print(f"\n{bar}\nSUMMARY - {skill_name}\n{bar}")
+    print(f"Ran at:              {now.strftime('%Y-%m-%d %H:%M:%S')}")
+    print("Universe:            breakout scan tables, non-futures only")
+    print(f"Sentiment backend:   {SENTIMENT_BACKEND}")
+    print(f"Target (only):       {SCAN_DB}.{TARGET_COLLECTION}")
+    print(
+        f"Update rule:         only when new company/analyst/regulatory headline in last "
+        f"{company_news_days} calendar days (regulatory: high-exposure + High conviction)"
+    )
+    print(f"Purged (expired):    {purge_count}")
+    print(f"Scan scrips:         {scrip_count}")
+    print(f"Skipped (no new):    {len(skipped)}")
+    print(f"Written insert:      {counts.get('insert', 0)}")
+    print(f"Written update:      {counts.get('update', 0)}")
+    print(f"Written overwrite:   {counts.get('overwrite', 0)}")
+    print(f"Errors:              {len(errors)}")
+    print()
+    print("Sentiment (processed): " + (", ".join(f"{k}={v}" for k, v in sorted(sent.items())) or "none"))
+    print("Conviction (processed): " + (", ".join(f"{k}={v}" for k, v in sorted(conv.items())) or "none"))
+    if high:
+        print("\nHigh conviction:")
+        for p in high:
+            print(f"  {p['scrip']:12} {p['action']:9} {p['sentiment']:8} items={p['items']}  {p['industry']}")
+    if directional:
+        print("\nDirectional High/Med:")
+        for p in directional:
+            print(f"  {p['scrip']:12} {p['conviction']:4} {p['sentiment']:8} {p['action']:9} items={p['items']}")
+    if errors:
+        print("\nErrors:")
+        for scrip, err in errors:
+            print(f"  {scrip}: {err}")
+    if skipped:
+        shown = skipped if len(skipped) <= 40 else skipped[:20]
+        label = "Skipped" if len(skipped) <= 40 else f"Skipped sample ({len(shown)} of {len(skipped)})"
+        print(f"\n{label}: " + ", ".join(shown))
+    print(bar)
+    print_news_digest(processed, skill_name=skill_name)
+    print_high_conviction_gist_summary(processed, now=now, skill_name=skill_name)
 
 
 if __name__ == "__main__":

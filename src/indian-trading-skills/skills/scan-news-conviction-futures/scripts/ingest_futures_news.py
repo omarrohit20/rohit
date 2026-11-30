@@ -217,9 +217,26 @@ def main() -> None:
         action="store_true",
         help="Run only the batched CNBC/Zee/ET media pass (no per-scrip scrape or purge)",
     )
+    parser.add_argument(
+        "--sentiment",
+        choices=("keyword", "finbert"),
+        default="keyword",
+        help="Headline sentiment: keyword rules (default) or local FinBERT (no API/tokens)",
+    )
     args = parser.parse_args()
     if args.media_tv_only and args.skip_media_tv:
         parser.error("--media-tv-only and --skip-media-tv cannot be used together")
+
+    ingest.SENTIMENT_BACKEND = args.sentiment
+    if args.sentiment == "finbert":
+        print(f"Loading FinBERT ({ingest.fb.MODEL_NAME}) on CPU ...")
+        if not ingest.fb.available():
+            print(
+                f"FinBERT unavailable ({ingest.fb.load_error()}); "
+                "falling back to keyword sentiment"
+            )
+            ingest.SENTIMENT_BACKEND = "keyword"
+    print(f"Sentiment backend: {ingest.SENTIMENT_BACKEND}")
 
     now = datetime.now()
     client = MongoClient(args.uri, serverSelectionTimeoutMS=8000)

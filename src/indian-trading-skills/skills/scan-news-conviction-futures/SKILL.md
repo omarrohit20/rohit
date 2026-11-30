@@ -47,6 +47,9 @@ python indian-trading-skills/skills/scan-news-conviction-futures/scripts/ingest_
 | `--scrips` | | Comma filter for **futures per-scrip loop** only (`RELIANCE,TCS`); media batch ignores this on full runs |
 | `--skip-media-tv` | off | Skip batched CNBC/Zee/ET end-of-run pass |
 | `--media-tv-only` | off | Run **only** the batched CNBC/Zee/ET pass (no per-scrip scrape) |
+| `--sentiment` | `keyword` | Headline sentiment: `keyword` rules, or `finbert` (local model, no API, no tokens; falls back to keyword if it can't load) |
+
+From `src/`, `scan_news_futures_finbert.bat` runs this skill with `--sentiment finbert` and logs to `src\output\`.
 
 ## Universe
 

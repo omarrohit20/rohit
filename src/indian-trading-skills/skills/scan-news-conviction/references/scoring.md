@@ -2,6 +2,14 @@
 
 Used by `ingest_scan_news.py` after scrape + 7-day / dedupe / impact filters.
 
+## Headline sentiment (per article)
+
+Each article's `sentiment` comes from local FinBERT (`--sentiment finbert`, the
+default) or from the keyword lists in `news_fetcher.detect_sentiment`
+(`--sentiment keyword`, or the fallback when FinBERT can't load). Article
+impact gets +1 when the sentiment is directional, so a re-label can move impact
+by ±1.
+
 ## Sentiment (`overall_sentiment`)
 
 Count Bullish vs Bearish among **scoring** articles:

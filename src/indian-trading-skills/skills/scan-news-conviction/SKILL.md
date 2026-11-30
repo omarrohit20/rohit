@@ -1,20 +1,25 @@
 ---
 name: scan-news-conviction
 description: >-
-  Ingest last-5-day scrips from Nsedata breakoutM2HR, breakoutM2LR, breakoutMHR,
-  breakoutMLR, breakoutW2HR, breakoutW2LR, movingavg_crossed_up,
-  movingavg_crossed_down, breakoutY2H, and breakoutYH (max 499 names; never drop
-  the futures list; from breakoutW2HR/breakoutW2LR exclude non-futures only). Scrape
-  company news, sectoral news, and analyst calls; score sentiment and conviction;
-  keep only high-impact items from the last 7 days with duplicates removed. Upsert
-  Nsedata.scrip_news (insertion_date; overwrite if the record is older than
-  30 days). Use when asked to refresh scan news, conviction, or scrip news DB.
+  Ingest last-5-day NON-futures scrips from Nsedata breakoutM2HR, breakoutM2LR,
+  breakoutMHR, breakoutMLR, breakoutW2HR, breakoutW2LR, movingavg_crossed_up,
+  movingavg_crossed_down, breakoutY2H, and breakoutYH (max 499 names; futures
+  stocks are covered by scan-news-conviction-futures). Same rules as the futures
+  skill: company + analyst + regulatory headlines from today/yesterday (or
+  board/results/dividend events today/tomorrow), company name in title, no
+  sectoral news, write only when a headline is new and append it to stored ones.
+  Headline sentiment from local FinBERT (no tokens). Upserts Nsedata.scrip_news.
+  Use when asked to refresh scan news, conviction, or scrip news DB.
 ---
 
 # Scan News Conviction
 
-Local MongoDB scan tables → web news scrape → **sentiment + conviction** →
-`Nsedata.scrip_news`.
+Non-futures scan-table stocks → company/analyst/regulatory news scrape →
+**FinBERT sentiment + conviction** → `Nsedata.scrip_news`.
+
+Apart from **which stocks** it covers and **FinBERT sentiment**, every rule
+matches [`scan-news-conviction-futures`](../scan-news-conviction-futures/SKILL.md)
+and reuses the same functions.
 
 ## Run this skill
 
@@ -24,99 +29,120 @@ Skill name: **`scan-news-conviction`**
 python skills/scan-news-conviction/scripts/ingest_scan_news.py
 ```
 
-From `src/`:
-
-```bash
-python indian-trading-skills/skills/scan-news-conviction/scripts/ingest_scan_news.py
-```
+From `src/` (logs to `src\output\`): `scan_news_finbert.bat`
 
 | Flag | Default | Meaning |
 |------|---------|---------|
 | `--days` | `5` | How far back to read scan-table `date` / `eventtime` |
-| `--news-days` | `7` | Drop headlines older than this |
-| `--min-impact` | `4` | Keep high-impact items (1–10); still keep a short top list if few pass |
+| `--company-news-days` | `2` | Published-headline window (2 = today + yesterday). Board/results/dividend items also count when the event date is **today or tomorrow** |
+| `--news-days` | `7` | Unused (kept for old callers) |
+| `--min-impact` | `4` | Keep high-impact items (1–10) |
 | `--sleep` | `0.35` | Pause between Google News requests |
-| `--limit` | `499` | Max scrips (always **< 500**). Futures names are never dropped to meet the cap. |
-| `--scrips` | | Comma-separated filter, e.g. `RELIANCE,TCS` |
+| `--limit` | `499` | Max scrips (always **< 500**); scrips on the most scan tables are kept first |
+| `--scrips` | | Comma-separated filter, e.g. `ABBOTINDIA,63MOONS` |
+| `--skip-media-tv` | off | Skip the end-of-run CNBC/Zee/ET batched pass |
 | `--recompute-only` | | Recalculate `overall_sentiment` / `conviction` on existing `scrip_news` (no scrape) |
 | `--retain-futures-days` | `2` | Delete **futures-skill-only** `scrip_news` rows older than this (breakout-tagged rows kept) |
+| `--sentiment` | `finbert` | Headline sentiment backend: `finbert` (local model, no API, no tokens) or `keyword` |
+| `--compare-sentiment` | | Read-only: compare keyword vs FinBERT on stored `scrip_news` headlines, then exit |
 
-## Scan sources
+## Universe (differs from the futures skill)
 
 | DB | Collections |
 |----|-------------|
 | `Nsedata` | `breakoutM2HR`, `breakoutM2LR`, `breakoutMHR`, `breakoutMLR`, `breakoutW2HR`, `breakoutW2LR`, `movingavg_crossed_up`, `movingavg_crossed_down`, `breakoutY2H`, `breakoutYH` |
 
-If no rows match the 5-day date filter, the live snapshot of that collection is used.
+- Rows from the last `--days` (5); if a table has none, its live snapshot is used.
+- **Exclude futures stocks** (`Nsedata.scrip` `futures=Yes`) from every table.
+- All 10 tables, including `breakoutW2HR` / `breakoutW2LR`, contribute their non-futures scrips.
+- Hard cap **< 500** (`--limit` 499).
 
-**Universe filters**
+## Headline sentiment (differs from the futures skill)
 
-- Hard cap: **fewer than 500** scrips (`--limit` default 499).
-- **Never drop the futures list** (`Nsedata.scrip` `futures=Yes`). Every futures scrip is in the universe even if it is not on a scan table. Non-futures are trimmed first if the cap is exceeded.
-- From **`breakoutW2HR`** and **`breakoutW2LR` only**: exclude non-futures. Futures on those tables stay. Other scan tables keep cash and futures.
+Every step is local; no API key and no LLM tokens.
 
-## What is stored (`Nsedata.scrip_news`)
+- `finbert` (default): [`scripts/finbert_sentiment.py`](scripts/finbert_sentiment.py)
+  runs `ProsusAI/finbert` on CPU against the headline title. positive → Bullish,
+  negative → Bearish, neutral → Neutral. A directional label below 0.60
+  confidence becomes Neutral (`FINBERT_MIN_CONFIDENCE` env var). The model
+  downloads once (~440 MB) to the Hugging Face cache.
+- If `transformers` / `torch` or the model can't load, the run falls back to `keyword`.
+- `--recompute-only` with `finbert` re-labels each stored headline first.
+  `--sentiment keyword --recompute-only` recomputes without re-labelling.
+- `scan-news-conviction-futures` defaults to `keyword`; its `--sentiment finbert`
+  flag (used by `scan_news_futures_finbert.bat`) switches it to FinBERT.
 
-One document per `scrip` (upsert):
-
-| Field | Notes |
-|-------|--------|
-| `scrip`, `industry`, `scan_tables` | Identity |
-| `overall_sentiment` | `Bullish` · `Bearish` · `Neutral` · `Mixed` |
-| `conviction` | `High` · `Med` · `Low` |
-| `news` | Company headlines (deduped, ≤7 days, high impact) |
-| `sectoral_news` | Sector headlines |
-| `analyst_calls` | Upgrades / downgrades / targets |
-| `articles` | Combined list |
-| `insertion_date` | First insert (kept on normal updates) |
-| `updated_at` | Every successful scrape |
-
-**30-day overwrite:** if `insertion_date` (else `updated_at`) is **≥ 30 days** old, replace the whole document and set a **new** `insertion_date`.
-
-## Regulatory sector news (high exposure + High conviction)
-
-Sector-wide **IRDAI / RBI / SEBI** headlines (e.g. IRDAI distribution reform) are attached only to **high-exposure scrips** listed in [`references/regulatory_exposure.md`](references/regulatory_exposure.md).
-
-| Gate | Rule |
-|------|------|
-| Theme match | IRDAI distribution, RBI banking, or SEBI market patterns |
-| Exposure | Scrip on theme high-exposure list **or** headline flags scrip as *most exposed* / *hit hardest* |
-| Impact | `impact_score >= 6` |
-| Conviction | **High** only — otherwise regulatory headline is dropped |
-
-Stored on `regulatory_news` with `kind=regulatory`. Regular sectoral rules (≥3 count) still apply to generic sector headlines.
-
-## Futures-skill retention purge
-
-At the **start of every run** (including `--recompute-only`), before scrape/upsert:
+## Write rule (same as futures skill)
 
 | Condition | Action |
 |-----------|--------|
-| `scan_tables` is **only** `futures` (written by `scan-news-conviction-futures`) and `max(insertion_date, updated_at)` is **older than 2 days** | **Delete** the `scrip_news` row |
-| Row has any breakout scan-table tag | **Ignore** — never deleted |
+| New company/analyst headline **published today or yesterday**, not already stored | **Insert** or **update** |
+| New **board / results / dividend** headline whose **event date is today or tomorrow**, not already stored | **Insert** or **update** |
+| New **regulatory** headline for a high-exposure scrip, impact ≥ 6, **High conviction** | **Insert** or **update** |
+| None of the above | **Skip** — do not write |
 
-## Quality rules
+New headlines are **appended** to the stored articles (deduped by title).
+`scan_tables` is merged with existing tags. **Sectoral** headlines are not
+scraped, and any left from older runs are removed when a row is rewritten.
 
-1. **Age** — drop items published more than **7 days** ago.
-2. **Duplicates** — same normalized title (and near-duplicate first-8-words) kept once.
-3. **Impact** — rank by india-news-tracker impact score; keep top high-impact items (`--min-impact`, default 4) plus a small top-N fallback so a scrip is not empty.
-4. **Conviction** — High if sentiment is directional with several high-impact aligned headlines; Med if mixed/fewer catalysts; else Low. See [references/scoring.md](references/scoring.md).
-5. **Sectoral threshold** — sectoral headlines count toward `overall_sentiment` only when there are **≥ 3** of them; fewer than 3 are dropped from `sectoral_news` / `articles`. Company news and analyst calls always count, regardless of how few there are.
+## Headline filter (same as futures skill)
+
+Each **new** headline must pass all checks:
+
+- Published today or yesterday (`--company-news-days`). Undated RSS items count as today when the title has a company catalyst.
+- Board/results/dividend items also count when the **event date in the headline is today or tomorrow**.
+- **Company name in the title** — ticker or `Nsedata.scrip.company` short/full name; summary-only matches are ignored.
+- Drop market/sector roundups, FII flows, top gainers/losers, weak price-only headlines without a catalyst, and listicles naming 3+ symbols.
+- Analyst items must match upgrade/downgrade/target/rating patterns in the title.
+- Titles already stored on `scrip_news` are ignored.
+
+## Regulatory sector news (high exposure + High conviction)
+
+Sector-wide **IRDAI / RBI / SEBI** headlines attach only to **high-exposure
+scrips** in [`references/regulatory_exposure.md`](references/regulatory_exposure.md),
+with `impact_score >= 6` and **High** conviction after scoring. Stored on
+`regulatory_news` with `kind=regulatory`.
+
+## Media TV batch (end of run, default on)
+
+Same pass as the futures skill: one batched pull of CNBC-TV18, Zee Business,
+ET Now and Economic Times results/earnings headlines **published today**,
+mapped by strict title match to **all** `Nsedata.scrip` symbols. Upserts only a
+new title with **High** conviction, a TV results/earnings headline (impact ≥ 6),
+or an index-name catalyst. Disable with `--skip-media-tv`.
+
+## What is stored (`Nsedata.scrip_news`)
+
+One document per `scrip`: `scrip`, `industry`, `scan_tables`,
+`overall_sentiment` (`Bullish` · `Bearish` · `Neutral` · `Mixed`), `conviction`
+(`High` · `Med` · `Low`), `news`, `analyst_calls`, `regulatory_news`,
+`articles`, `insertion_date` (first insert), `updated_at`.
+
+**30-day overwrite:** if `insertion_date` (else `updated_at`) is **≥ 30 days**
+old, the document is replaced and gets a new `insertion_date`.
+
+## Futures-skill retention purge
+
+At the **start of every run** (including `--recompute-only`): delete rows whose
+`scan_tables` is **only** `futures` and that are older than 2 days. Rows with
+any breakout scan-table tag are never deleted.
+
+## Scoring
+
+See [references/scoring.md](references/scoring.md). Company news, analyst calls
+and regulatory headlines all count toward `overall_sentiment` and `conviction`.
 
 ## Prerequisites
 
 - MongoDB `mongodb://localhost:27017`
-- `pip install pymongo feedparser`
+- `pip install pymongo feedparser transformers torch` (CPU is fine)
 - Outbound access to at least one configured RSS source. The script checks feed access before database writes and stops if all sources are unreachable.
-- A successful scrape with no fresh headlines skips new empty records and retains any stored headlines that are still inside `--news-days`.
-
-Reuse RSS classification from **india-news-tracker** (`news_fetcher.py`).
-
-Company Google/RSS search uses **ticker + company short form** from `Nsedata.scrip.company` (e.g. `DATAPATTNS` and `"Data Patterns"`), plus a **results/guidance/concall/board meeting/interim dividend** query. India RSS matches ticker or company short/full name. Undated catalyst headlines count as today. Board/results/dividend items also count when the **event date in the headline is today or tomorrow**.
 
 ## After the run
 
-Print a **SUMMARY NEWS DIGEST** (shared with `scan-news-conviction-futures`):
+Printed like the futures skill:
 
-1. **Company news** — every stored `kind=news` headline from scrips processed this run (scrip, sentiment, impact, title).
-2. **High conviction sectoral news** — stored sectoral headlines for scrips whose `conviction` is **High** (deduped by title).
+1. **SUMMARY - scan-news-conviction** — counts, skipped (no new headline), insert/update/overwrite, errors, sentiment/conviction tallies, High conviction list, directional High/Med list.
+2. **SUMMARY NEWS DIGEST** — company news from scrips processed this run.
+3. **HIGH CONVICTION GIST** — Bullish/Bearish tables with full headlines, today's new inserts, and regulatory headlines.
+4. **SUMMARY - MEDIA TV BATCH** when the TV pass wrote anything.

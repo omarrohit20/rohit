@@ -39,7 +39,7 @@ Example Why style: `Q1 results today + AnchisBuyUp / ReversalLow; already +2% in
 
 ## Scan News Conviction
 
-When the user asks to scrape/save **news, sectoral news, analyst calls, sentiment, or conviction** for breakout scan tables (`breakoutM2HR`, `breakoutM2LR`, `breakoutMHR`, `breakoutMLR`, `breakoutW2HR`, `breakoutW2LR`, `movingavg_crossed_up`, `movingavg_crossed_down`, `breakoutY2H`, `breakoutYH`):
+When the user asks to scrape/save **news, analyst calls, sentiment, or conviction** for non-futures stocks on breakout scan tables (`breakoutM2HR`, `breakoutM2LR`, `breakoutMHR`, `breakoutMLR`, `breakoutW2HR`, `breakoutW2LR`, `movingavg_crossed_up`, `movingavg_crossed_down`, `breakoutY2H`, `breakoutYH`):
 
 1. Follow `skills/scan-news-conviction/SKILL.md`.
 2. Run:
@@ -48,7 +48,7 @@ When the user asks to scrape/save **news, sectoral news, analyst calls, sentimen
 python skills/scan-news-conviction/scripts/ingest_scan_news.py
 ```
 
-Target: `Nsedata.scrip_news`. Cap **< 500** names; never drop futures; from `breakoutW2HR`/`breakoutW2LR` exclude non-futures only. High-impact, ≤7 days, deduped; upsert; overwrite if older than 30 days. After the run, print **SUMMARY NEWS DIGEST** (company news + high-conviction sectoral news).
+Target: `Nsedata.scrip_news`. Cap **< 500** names; futures stocks excluded (covered by `scan-news-conviction-futures`). Same rules as `scan-news-conviction-futures` (company + analyst + regulatory from today/yesterday, company name in title, no sectoral, write only on a new headline and append), plus local FinBERT sentiment. After the run, print the SUMMARY, NEWS DIGEST and HIGH CONVICTION GIST.
 
 ## Scan News Conviction Futures
 
