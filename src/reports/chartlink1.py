@@ -1209,7 +1209,7 @@ def main():
         rb.render(st, filtered_df, 'week2LowLT0-1 : Avoid-LT(-2)-And-Top5', height=200, color='LG')
     
 
-    col1, col2, col3, col4, col5, col6 = st.columns(6)
+    col1, col2, col4, col5 = st.columns(4)
     with col1:
         df = rb.getdf('morning-volume-breakout-buy')
         filtered_df = df
@@ -1249,29 +1249,6 @@ def main():
         except KeyError as e:
             print("")
         rb.render(st, filtered_df, 'DOJI Breakout Buy', color='LG')
-    with col3:
-        df = rb.getdf('morning-volume-breakout-buy')
-        filtered_df = df
-        try:
-            bullish = rb.news_sentiment_scrips('Bullish')
-            bearish = rb.news_sentiment_scrips('Bearish')
-            keys = df['scrip'].astype(str).str.strip().str.upper()
-            filtered_df = df[
-                ((keys.isin(bullish)) | (keys.isin(bearish))) &
-                ((df['forecast_day_PCT10_change'] > 2) | ((df['forecast_day_PCT10_change'] < -6) & (df['forecast_day_PCT5_change'] < 0))) &
-                (df['yearLowChange'] > 15) &
-                #(df['yearHighChange'] > -35) &
-                (df['lowTail'] < 1) &
-                (df['PCT_day_change_pre1'] >= -1) &
-                (df['PCT_day_change_pre1'] <= 1) &
-                (df['PCT_day_change_pre2'] >= 2) &
-                (df['PCT_day_change_pre2'] <= 4) &
-                (df['PCT_day_change'] >= -1) &
-                (df['PCT_day_change'] <= 0)
-            ]
-        except KeyError as e:
-            print("")
-        rb.render(st, filtered_df, 'PctDayChangePre2 - Doji Buy', color='LG')
     with col4:
         df = rb.getdf('morning-volume-breakout-sell')
         filtered_df = df
@@ -1311,28 +1288,7 @@ def main():
         except KeyError as e:
             print("")
         rb.render(st, filtered_df, 'DOJI Breakout Sell', color='LG')
-    with col6:
-        df = rb.getdf('morning-volume-breakout-sell')
-        filtered_df = df
-        try:
-            bullish = rb.news_sentiment_scrips('Bullish')
-            bearish = rb.news_sentiment_scrips('Bearish')
-            keys = df['scrip'].astype(str).str.strip().str.upper()
-            filtered_df = df[
-                ((keys.isin(bullish)) | (keys.isin(bearish))) &
-                ((df['forecast_day_PCT10_change'] < -2) | ((df['forecast_day_PCT10_change'] > 6) & (df['forecast_day_PCT5_change'] > 0))) &
-                (df['yearHighChange'] < -15) &
-                (df['highTail'] < 1) &
-                (df['PCT_day_change_pre2'] >= -4) &
-                (df['PCT_day_change_pre2'] <= -2) &
-                (df['PCT_day_change_pre1'] >= -1) &
-                (df['PCT_day_change_pre1'] <= 1) &
-                (df['PCT_day_change'] >= 0) &
-                (df['PCT_day_change'] <= 1)
-            ]
-        except KeyError as e:
-            print("")
-        rb.render(st, filtered_df, 'PctDayChangePre2 - Doji Sell', color='LG')
+
     
     col1, col3 = st.columns(2)
     with col1:

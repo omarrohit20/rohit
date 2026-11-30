@@ -156,6 +156,8 @@ def main():
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
                 (keys.isin(bullish_high_scan_news) | keys.isin(bearish_high_scan_news)) &
+                (df['PCT_day_change_pre1'] <= 2.5) &
+                (df['PCT_day_change_pre2'] <= 2) &
                 (df['PCT_day_change'] < 3) &
                 ((df['PCT_day_change'] > -2.5) | keys.isin(bearish_high_scan_news)) &
                 ((~df['systemtime'].str.contains('09:4', case=False, na=False)) | keys.isin(bearish_high_scan_news)) &
@@ -176,6 +178,8 @@ def main():
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
                 (keys.isin(bullish_high_scan_news) | keys.isin(bearish_high_scan_news)) &
+                (df['PCT_day_change_pre1'] <= 2.5) &
+                (df['PCT_day_change_pre2'] <= 2) &
                 (df['PCT_day_change'] < 3) &
                 ((df['PCT_day_change'] > -2.5) | keys.isin(bearish_high_scan_news)) &
                 ((~df['systemtime'].str.contains('09:4', case=False, na=False)) | keys.isin(bearish_high_scan_news)) &
@@ -196,6 +200,8 @@ def main():
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
                 (keys.isin(bullish_high_scan_news) | keys.isin(bearish_high_scan_news)) &
+                (df['PCT_day_change_pre1'] >= -2.5) &
+                (df['PCT_day_change_pre2'] >= -2) &
                 (df['PCT_day_change'] > -3) &
                 ((df['PCT_day_change'] < 2.5) | keys.isin(bullish_high_scan_news)) &
                 ((~df['systemtime'].str.contains('09:4', case=False, na=False)) | keys.isin(bullish_high_scan_news)) &
@@ -216,6 +222,8 @@ def main():
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
                 (keys.isin(bullish_high_scan_news) | keys.isin(bearish_high_scan_news)) &
+                (df['PCT_day_change_pre1'] >= -2.5) &
+                (df['PCT_day_change_pre2'] >= -2) &
                 (df['PCT_day_change'] > -3) &
                 ((df['PCT_day_change'] < 2.5) | keys.isin(bullish_high_scan_news)) &
                 ((~df['systemtime'].str.contains('09:4', case=False, na=False)) | keys.isin(bullish_high_scan_news)) &

@@ -358,6 +358,8 @@ def main():
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
                 (keys.isin(bullish) | keys.isin(bearish)) &
+                (df['PCT_day_change_pre1'] <= 2.5) &
+                (df['PCT_day_change_pre2'] <= 2) &
                 (df['PCT_day_change'] >= -2.5)
                 ]
         except KeyError as e:
@@ -392,6 +394,8 @@ def main():
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
                 (keys.isin(bullish) | keys.isin(bearish)) &
+                (df['PCT_day_change_pre1'] >= -2.5) &
+                (df['PCT_day_change_pre2'] >= -2) &
                 (df['PCT_day_change'] >= 0.5)
                 ]
         except KeyError as e:

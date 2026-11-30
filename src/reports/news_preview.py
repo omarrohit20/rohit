@@ -15,6 +15,7 @@ import streamlit.components.v1 as components
 
 PURPLE_BG = "#E9D5FF"
 YELLOW_BG = "#FFF59D"
+ORANGE_BG = "#FED7AA"  # analyst-calls news icon
 # Match scan-news-conviction SCAN_TABLES in ingest_scan_news.py
 BREAKOUT_SCAN_TABLES = frozenset({
     "breakoutM2HR",
@@ -284,6 +285,42 @@ def _published_on_date(value):
     return None
 
 
+def _published_sort_dt(value):
+    """Parse an article published timestamp to a naive local datetime (None if unknown)."""
+    if value is None or value == "":
+        return None
+    dt = None
+    if isinstance(value, datetime):
+        dt = value
+    else:
+        ts = pd.to_datetime(value, errors="coerce")
+        if ts is not None and not pd.isna(ts):
+            dt = ts.to_pydatetime()
+        else:
+            try:
+                from email.utils import parsedate_to_datetime
+
+                dt = parsedate_to_datetime(str(value).strip())
+            except Exception:
+                dt = None
+    if dt is None:
+        return None
+    if getattr(dt, "tzinfo", None) is not None:
+        dt = dt.astimezone().replace(tzinfo=None)
+    return dt
+
+
+def _sort_articles_newest_first(items):
+    """Newest published first; items without a parseable date go last (original order kept)."""
+    if not isinstance(items, list):
+        return []
+    keyed = [(_published_sort_dt(it.get("published")) if isinstance(it, dict) else None, i, it)
+             for i, it in enumerate(items)]
+    dated = sorted((k for k in keyed if k[0] is not None), key=lambda k: (k[0], -k[1]), reverse=True)
+    undated = [k for k in keyed if k[0] is None]
+    return [k[2] for k in dated + undated]
+
+
 def _fmt_published(value):
     d = _published_on_date(value)
     if d is not None:
@@ -343,6 +380,22 @@ def has_company_news_yesterday(doc=None, today=None):
 def has_company_news_today_or_yesterday(doc=None, today=None):
     """True when any company news headline was published today or yesterday."""
     return bool(_company_news_published_dates(doc, today=today))
+
+
+def has_recent_analyst_calls(doc=None, today=None, days=2):
+    """True when any analyst call was published today or within the last `days` days."""
+    items = (doc or {}).get("analyst_calls") or []
+    if not isinstance(items, list):
+        return False
+    cur = today or datetime.now().date()
+    oldest = cur - timedelta(days=days)
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        d = _published_on_date(it.get("published"))
+        if d is not None and oldest <= d <= cur:
+            return True
+    return False
 
 
 def company_news_recency(doc=None, today=None):
@@ -419,7 +472,9 @@ def should_yellow_highlight(doc=None, today=None):
 
 def _trim_articles(items, n=10):
     out = []
-    for it in (items or [])[:n]:
+    for it in _sort_articles_newest_first(items or [])[:n]:
+        if not isinstance(it, dict):
+            continue
         published = it.get("published") or ""
         out.append(
             {
@@ -441,6 +496,12 @@ def _public_doc(doc: dict) -> dict:
     sectoral_raw = doc.get("sectoral_news") or []
     sectoral = _trim_articles(_sectoral_for_sentiment(sectoral_raw), 6)
     analyst = _trim_articles(doc.get("analyst_calls"), 6)
+    today_items = []
+    for label, items in (("News", news), ("Sectoral", sectoral), ("Analyst", analyst)):
+        for it in items:
+            if it.get("published_recency") == "today":
+                today_items.append({**it, "section": label})
+    today_items = _sort_articles_newest_first(today_items)
     sentiment = doc.get("overall_sentiment") or "Neutral"
     # Thin sectoral-only rows must not stay Bullish/Bearish in the preview.
     if not news and not analyst and len(sectoral_raw) < MIN_SECTORAL_FOR_SENTIMENT:
@@ -453,6 +514,7 @@ def _public_doc(doc: dict) -> dict:
         "scan_tables": doc.get("scan_tables") or [],
         "insertion_date": _fmt_dt(doc.get("insertion_date")),
         "updated_at": _fmt_dt(doc.get("updated_at")),
+        "today_news": today_items,
         "news": news,
         "sectoral_news": sectoral,
         "analyst_calls": analyst,
@@ -469,7 +531,8 @@ def _icon_strip_page(scrips, news_map, height, sort_button_container=None):
             .replace('"', "&quot;")
         )
         doc = news_map.get(scrip)
-        if not doc or (not has_news_and_sentiment(doc) and not should_yellow_highlight(doc)):
+        has_analyst = bool(doc) and has_recent_analyst_calls(doc)
+        if not doc or (not has_news_and_sentiment(doc) and not should_yellow_highlight(doc) and not has_analyst):
             icons.append(f'<div class="nws-ico empty" data-scrip="{esc}"></div>')
             continue
         recency = company_news_recency(doc)
@@ -490,6 +553,9 @@ def _icon_strip_page(scrips, news_map, height, sort_button_container=None):
         else:
             cls = "nws-ico" + sent_cls
             title = f"{esc} news · {source}{score_detail}"
+        if has_analyst:
+            cls += " analyst"
+            title += " · analyst calls (last 2 days)"
         icons.append(f'<div class="{cls}" data-scrip="{esc}" title="{title}">{glyph}</div>')
     icons_html = "".join(icons)
     payload = json.dumps({"news": news_map})
@@ -515,6 +581,9 @@ def _icon_strip_page(scrips, news_map, height, sort_button_container=None):
   .nws-ico.recent-yesterday{{background:{YELLOW_BG};border-radius:4px;font-weight:700;
     box-shadow:inset 0 0 0 1px #ca8a04;}}
   .nws-ico.recent-yesterday:hover{{background:#ffe566;}}
+  .nws-ico.analyst{{background:{ORANGE_BG};border-radius:4px;font-weight:700;}}
+  .nws-ico.analyst:not(.recent-today):not(.recent-yesterday){{box-shadow:inset 0 0 0 1px #fb923c;}}
+  .nws-ico.analyst:hover{{background:#fdba74;}}
 </style></head>
 <body>
 <div class="pad"></div>
@@ -564,7 +633,8 @@ def _icon_strip_page(scrips, news_map, height, sort_button_container=None):
         if (it.published_recency === 'today') rowStyle += 'background:{PURPLE_BG};';
         else if (it.published_recency === 'yesterday') rowStyle += 'background:{YELLOW_BG};';
       }}
-      return '<li style="' + rowStyle + '">' + datePart + href + ' <span style="color:#94a3b8">(' + esc(it.sentiment) + ' · ' + esc(it.source) + imp + ')</span></li>';
+      const sec = it.section ? '<span style="padding:0 6px;border-radius:8px;background:#334155;color:#e2e8f0;margin-right:6px;font-size:11px">' + esc(it.section) + '</span>' : '';
+      return '<li style="' + rowStyle + '">' + sec + datePart + href + ' <span style="color:#94a3b8">(' + esc(it.sentiment) + ' · ' + esc(it.source) + imp + ')</span></li>';
     }}).join('') + '</ul>';
   }}
   function render(scrip) {{
@@ -582,6 +652,9 @@ def _icon_strip_page(scrips, news_map, height, sort_button_container=None):
       + '<div style="color:#94a3b8;margin-bottom:8px">' + esc(d.industry)
       + (d.scan_tables && d.scan_tables.length ? ' · ' + esc(d.scan_tables.join(', ')) : '')
       + '<br>Inserted ' + esc(d.insertion_date) + ' · Updated ' + esc(d.updated_at) + '</div>'
+      + (d.today_news && d.today_news.length
+          ? '<strong style="color:#c084fc">Today</strong>' + listHtml(d.today_news, '', true)
+          : '')
       + '<strong>News</strong>' + listHtml(d.news, 'No company news', true)
       + '<strong>Sectoral</strong>' + listHtml(d.sectoral_news, 'No sector news', false)
       + '<strong>Analyst calls</strong>' + listHtml(d.analyst_calls, 'No analyst items', true);
