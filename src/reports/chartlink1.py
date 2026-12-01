@@ -1715,7 +1715,7 @@ def main():
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
                 (~keys.isin(notallowed)) &
-                ((df['forecast_day_PCT10_change'] > 2) | (df['forecast_day_PCT7_change'] > 2) | (df['forecast_day_PCT5_change'] > 2) | (df['forecast_day_PCT10_change'] < -4)) &
+                ((df['forecast_day_PCT10_change'] > 2) | (df['forecast_day_PCT7_change'] > 2) | (df['forecast_day_PCT5_change'] > 2) | ((df['forecast_day_PCT10_change'] < -4) & (df['month3LowChange'] > 1))) &
                 (
                     (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) |
                     (df['forecast_day_PCT10_change'] < -4)
@@ -1747,7 +1747,7 @@ def main():
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
                 (~keys.isin(notallowed)) &
-                ((df['forecast_day_PCT10_change'] < -2) | (df['forecast_day_PCT7_change'] < -2) | (df['forecast_day_PCT5_change'] < 2) | (df['forecast_day_PCT10_change'] > 4)) &
+                ((df['forecast_day_PCT10_change'] < -2) | (df['forecast_day_PCT7_change'] < -2) | (df['forecast_day_PCT5_change'] < 2) | ((df['forecast_day_PCT10_change'] > 4) & (df['month3HighChange'] < -1))) &
                 (
                     (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) |
                     (df['forecast_day_PCT10_change'] > 4)

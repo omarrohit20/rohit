@@ -13,9 +13,10 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
-PURPLE_BG = "#E9D5FF"
+PURPLE_BG = "#E9D5FF"  # popup row: headline published today
+ORANGE_BG = "#FED7AA"  # news icon: company news or analyst call today
 YELLOW_BG = "#FFF59D"
-ORANGE_BG = "#FED7AA"  # analyst-calls news icon
+GREY_BG = "#E5E7EB"  # news icon: company news yesterday / analyst call in last 2 days
 # Match scan-news-conviction SCAN_TABLES in ingest_scan_news.py
 BREAKOUT_SCAN_TABLES = frozenset({
     "breakoutM2HR",
@@ -535,7 +536,16 @@ def _icon_strip_page(scrips, news_map, height, sort_button_container=None):
         if not doc or (not has_news_and_sentiment(doc) and not should_yellow_highlight(doc) and not has_analyst):
             icons.append(f'<div class="nws-ico empty" data-scrip="{esc}"></div>')
             continue
-        recency = company_news_recency(doc)
+        news_recency = company_news_recency(doc)
+        analyst_today = bool(doc) and has_recent_analyst_calls(doc, days=0)
+        # Purple: company news or analyst call today.
+        # Grey: company news yesterday or analyst call in the last 2 days.
+        if news_recency == "today" or analyst_today:
+            recency = "today"
+        elif news_recency == "yesterday" or has_analyst:
+            recency = "recent"
+        else:
+            recency = ""
         glyph = news_icon_glyph(doc)
         from_breakout = is_from_breakout_scan_table(doc)
         sent = str((doc or {}).get("overall_sentiment") or "").strip().lower()
@@ -546,15 +556,16 @@ def _icon_strip_page(scrips, news_map, height, sort_button_container=None):
         score_detail = f" · {sentiment} {conviction} conviction" if sentiment and conviction else ""
         if recency == "today":
             cls = "nws-ico recent-today" + sent_cls
-            title = f"{esc} news · {source}{score_detail} · company news today"
-        elif recency == "yesterday":
-            cls = "nws-ico recent-yesterday" + sent_cls
-            title = f"{esc} news · {source}{score_detail} · company news yesterday"
+        elif recency == "recent":
+            cls = "nws-ico recent-grey" + sent_cls
         else:
             cls = "nws-ico" + sent_cls
-            title = f"{esc} news · {source}{score_detail}"
-        if has_analyst:
-            cls += " analyst"
+        title = f"{esc} news · {source}{score_detail}"
+        if news_recency:
+            title += f" · company news {news_recency}"
+        if analyst_today:
+            title += " · analyst call today"
+        elif has_analyst:
             title += " · analyst calls (last 2 days)"
         icons.append(f'<div class="{cls}" data-scrip="{esc}" title="{title}">{glyph}</div>')
     icons_html = "".join(icons)
@@ -575,15 +586,12 @@ def _icon_strip_page(scrips, news_map, height, sort_button_container=None):
   .nws-ico.bear{{color:#FF073A;font-weight:700;text-shadow:0 0 6px #FF073A;}}
   .nws-ico:hover{{background:#dbeafe;border-radius:4px;}}
   .nws-ico.empty:hover{{background:transparent;}}
-  .nws-ico.recent-today{{background:{PURPLE_BG};border-radius:4px;font-weight:700;
-    box-shadow:inset 0 0 0 1px #a855f7;}}
-  .nws-ico.recent-today:hover{{background:#d8b4fe;}}
-  .nws-ico.recent-yesterday{{background:{YELLOW_BG};border-radius:4px;font-weight:700;
-    box-shadow:inset 0 0 0 1px #ca8a04;}}
-  .nws-ico.recent-yesterday:hover{{background:#ffe566;}}
-  .nws-ico.analyst{{background:{ORANGE_BG};border-radius:4px;font-weight:700;}}
-  .nws-ico.analyst:not(.recent-today):not(.recent-yesterday){{box-shadow:inset 0 0 0 1px #fb923c;}}
-  .nws-ico.analyst:hover{{background:#fdba74;}}
+  .nws-ico.recent-today{{background:{ORANGE_BG};border-radius:4px;font-weight:700;
+    box-shadow:inset 0 0 0 1px #fb923c;}}
+  .nws-ico.recent-today:hover{{background:#fdba74;}}
+  .nws-ico.recent-grey{{background:{GREY_BG};border-radius:4px;font-weight:700;
+    box-shadow:inset 0 0 0 1px #9ca3af;}}
+  .nws-ico.recent-grey:hover{{background:#d1d5db;}}
 </style></head>
 <body>
 <div class="pad"></div>
