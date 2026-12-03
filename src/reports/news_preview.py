@@ -582,7 +582,7 @@ def _icon_strip_page(scrips, news_map, height, sort_button_container=None):
   .nws-ico{{height:{_ROW_H}px;line-height:{_ROW_H}px;text-align:center;cursor:pointer;
     font-size:11px;color:#1d4ed8;user-select:none;white-space:nowrap;}}
   .nws-ico.empty{{cursor:default;}}
-  .nws-ico.bull{{color:#39FF14;font-weight:700;text-shadow:0 0 6px #39FF14;}}
+  .nws-ico.bull{{color:#16A34A;font-weight:700;text-shadow:0 0 3px #4ADE80;}}
   .nws-ico.bear{{color:#FF073A;font-weight:700;text-shadow:0 0 6px #FF073A;}}
   .nws-ico:hover{{background:#dbeafe;border-radius:4px;}}
   .nws-ico.empty:hover{{background:transparent;}}

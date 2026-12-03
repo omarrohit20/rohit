@@ -146,6 +146,97 @@ def main():
 
     col1, col2, col3, col4 = st.columns(4)
     with col1:
+        df = rb.getdf('buy-breakout')
+        expected_columns = list(set(df.columns))
+        empty_df = pd.DataFrame(columns=expected_columns)
+        filtered_df = df
+        try:
+            bullish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bullish', 'High')
+            bearish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bearish', 'High')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                (keys.isin(bullish_high_scan_news) | keys.isin(bearish_high_scan_news)) &
+                (df['PCT_day_change_pre1'] <= 2.5) &
+                # (df['PCT_day_change_pre2'] <= 2) &
+                (df['PCT_day_change'] < 3) &
+                ((df['PCT_day_change'] > -2.5) | keys.isin(bearish_high_scan_news)) &
+                ((~df['systemtime'].str.contains('09:4', case=False, na=False)) | keys.isin(bearish_high_scan_news)) &
+                ((~df['systemtime'].str.contains('09:5', case=False, na=False)) | keys.isin(bearish_high_scan_news)) &
+                ((~df['systemtime'].str.contains('10:', case=False, na=False)))  
+            ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'buy-breakout', color='LG', height=150)   
+    with col2:
+        df = rb.getdf('morning-volume-breakout-buy')
+        expected_columns = list(set(df.columns))
+        empty_df = pd.DataFrame(columns=expected_columns)
+        filtered_df = df
+        try:
+            bullish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bullish', 'High')
+            bearish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bearish', 'High')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                (keys.isin(bullish_high_scan_news) | keys.isin(bearish_high_scan_news)) &
+                (df['PCT_day_change_pre1'] <= 2.5) &
+                # (df['PCT_day_change_pre2'] <= 2) &
+                (df['PCT_day_change'] < 3) &
+                ((df['PCT_day_change'] > -2.5) | keys.isin(bearish_high_scan_news)) &
+                ((~df['systemtime'].str.contains('09:4', case=False, na=False)) | keys.isin(bearish_high_scan_news)) &
+                ((~df['systemtime'].str.contains('09:5', case=False, na=False)) | keys.isin(bearish_high_scan_news)) &
+                ((~df['systemtime'].str.contains('10:', case=False, na=False)))  
+            ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'morning-volume-breakout-buy', color='LG', height=150)
+    with col3:
+        df = rb.getdf('sell-breakout')
+        expected_columns = list(set(df.columns))
+        empty_df = pd.DataFrame(columns=expected_columns)
+        filtered_df = df
+        try:
+            bullish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bullish', 'High')
+            bearish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bearish', 'High')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                (keys.isin(bullish_high_scan_news) | keys.isin(bearish_high_scan_news)) &
+                (df['PCT_day_change_pre1'] >= -2.5) &
+                # (df['PCT_day_change_pre2'] >= -2) &
+                (df['PCT_day_change'] > -3) &
+                ((df['PCT_day_change'] < 2.5) | keys.isin(bullish_high_scan_news)) &
+                ((~df['systemtime'].str.contains('09:4', case=False, na=False)) | keys.isin(bullish_high_scan_news)) &
+                ((~df['systemtime'].str.contains('09:5', case=False, na=False)) | keys.isin(bullish_high_scan_news)) &
+                ((~df['systemtime'].str.contains('10:', case=False, na=False)))  
+            ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'sell-breakout', color='LG', height=150)
+    with col4:
+        df = rb.getdf('morning-volume-breakout-sell')
+        expected_columns = list(set(df.columns))
+        empty_df = pd.DataFrame(columns=expected_columns)
+        filtered_df = df
+        try:
+            bullish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bullish', 'High')
+            bearish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bearish', 'High')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                (keys.isin(bullish_high_scan_news) | keys.isin(bearish_high_scan_news)) &
+                (df['PCT_day_change_pre1'] >= -2.5) &
+                # (df['PCT_day_change_pre2'] >= -2) &
+                (df['PCT_day_change'] > -3) &
+                ((df['PCT_day_change'] < 2.5) | keys.isin(bullish_high_scan_news)) &
+                ((~df['systemtime'].str.contains('09:4', case=False, na=False)) | keys.isin(bullish_high_scan_news)) &
+                ((~df['systemtime'].str.contains('09:5', case=False, na=False)) | keys.isin(bullish_high_scan_news)) &
+                ((~df['systemtime'].str.contains('10:', case=False, na=False)))  
+            ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'morning-volume-breakout-sell', color='LG', height=150)
+
+    
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
         df = rb.getintersectdf('morning-volume-bs', 'cash-buuy')
         expected_columns = list(set(df.columns))
         empty_df = pd.DataFrame(columns=expected_columns)
@@ -166,7 +257,7 @@ def main():
             ]
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'UP: morning-volume-bs', color='LG', renderf10buy01=True, height=300)   
+        rb.render(st, filtered_df, 'UP: morning-volume-bs', color='LG', height=150)   
     with col2:
         df = rb.getdf('cash-buuy')
         expected_columns = list(set(df.columns))
@@ -188,7 +279,7 @@ def main():
             ]
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'cash-buuy', color='LG', renderf10buy01=True,height=300)
+        rb.render(st, filtered_df, 'cash-buuy', color='LG', height=150)
     with col3:
         df = rb.getintersectdf('morning-volume-bs', 'cash-seell')
         expected_columns = list(set(df.columns))
@@ -210,7 +301,7 @@ def main():
             ]
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'DOWN: morning-volume-bs', color='LG', renderf10sell01=True, height=300)
+        rb.render(st, filtered_df, 'DOWN: morning-volume-bs', color='LG', height=150)
     with col4:
         df = rb.getdf('cash-seell')
         expected_columns = list(set(df.columns))
@@ -232,8 +323,61 @@ def main():
             ]
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'cash-seell', color='LG', renderf10sell01=True, height=300)
+        rb.render(st, filtered_df, 'cash-seell', color='LG', height=150)
 
+
+    col1, col3 = st.columns(2)
+    with col1:
+        df = rb.getdf('buy_all_processor')
+        expected_columns = list(set(df.columns))
+        empty_df = pd.DataFrame(columns=expected_columns)
+        filtered_df = df
+        try:
+            bullish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bullish', 'High')
+            bearish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bearish', 'High')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                (keys.isin(bullish_high_scan_news)) &
+                (df['PCT_day_change_pre1'] <= 2.5) &
+                # (df['PCT_day_change_pre2'] <= 2) &
+                (df['PCT_day_change'] < 3) &
+                # ((df['PCT_day_change'] > -2.5) | keys.isin(bearish_high_scan_news)) &
+                # ((~df['systemtime'].str.contains('09:4', case=False, na=False)) | keys.isin(bearish_high_scan_news)) &
+                # ((~df['systemtime'].str.contains('09:5', case=False, na=False)) | keys.isin(bearish_high_scan_news)) &
+                (~df['processor'].str.contains('buy-breakout')) &
+                (~df['processor'].str.contains('morning-volume-breakout-buy')) &
+                ((~df['systemtime'].str.contains('11:', case=False, na=False))) &
+                ((~df['systemtime'].str.contains('12:', case=False, na=False)))  
+            ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'buy_all_processor', color='LG', height=150)   
+    with col3:
+        df = rb.getdf('sell_all_processor')
+        expected_columns = list(set(df.columns))
+        empty_df = pd.DataFrame(columns=expected_columns)
+        filtered_df = df
+        try:
+            bullish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bullish', 'High')
+            bearish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bearish', 'High')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                (keys.isin(bearish_high_scan_news)) &
+                (df['PCT_day_change_pre1'] >= -2.5) &
+                # (df['PCT_day_change_pre2'] >= -2) &
+                (df['PCT_day_change'] > -3) &
+                # ((df['PCT_day_change'] < 2.5) | keys.isin(bullish_high_scan_news)) &
+                # ((~df['systemtime'].str.contains('09:4', case=False, na=False)) | keys.isin(bearish_high_scan_news)) &
+                # ((~df['systemtime'].str.contains('09:5', case=False, na=False)) | keys.isin(bearish_high_scan_news)) &
+                (~df['processor'].str.contains('sell-breakout')) &
+                (~df['processor'].str.contains('morning-volume-breakout-sell')) &
+                ((~df['systemtime'].str.contains('11:', case=False, na=False))) &
+                ((~df['systemtime'].str.contains('12:', case=False, na=False)))  
+            ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'sell_all_processor', color='LG', height=150)
+    
 
     st.divider()
     st.divider()
@@ -272,7 +416,7 @@ def main():
                 ]
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'morning-volume-bs : scan-news Bullish', color='LG', height=200)
+        rb.render(st, filtered_df, 'morning-volume-bs : scan-news Bullish', color='LG', height=150)
     with col2:
         df = rb.getintersectdf('morning-volume-bs', 'cash-buuy')
         expected_columns = list(set(df.columns))
@@ -293,7 +437,7 @@ def main():
             ]
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'morning-volume-bs : UP', color='LG', renderf10buy01=True, height=200)
+        rb.render(st, filtered_df, 'morning-volume-bs : UP', color='LG', renderf10buy01=True, height=150)
     with col3:
         df = rb.getintersectdf('morning-volume-bs', 'morning-volume-breakout-sell')
         filtered_df = df
@@ -326,7 +470,7 @@ def main():
                 ]
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'morning-volume-bs : scan-news Bearish', color='LG', height=200)
+        rb.render(st, filtered_df, 'morning-volume-bs : scan-news Bearish', color='LG', height=150)
     with col4:
         df = rb.getintersectdf('morning-volume-bs', 'cash-seell')
         expected_columns = list(set(df.columns))
@@ -346,7 +490,7 @@ def main():
             ]
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, ' morning-volume-bs : DOWN', color='LG', renderf10sell01=True, height=200)
+        rb.render(st, filtered_df, ' morning-volume-bs : DOWN', color='LG', renderf10sell01=True, height=150)
     
 
     col1, col2, col4, col5 = st.columns(4)

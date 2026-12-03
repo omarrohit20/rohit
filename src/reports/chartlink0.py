@@ -1584,10 +1584,10 @@ def main():
         except KeyError as e:
             print("")
         if rb.len_ok(len(filtered_df) >= 3):
-            rb.render(st, filtered_df, 'Buy Check Morning Down Breakup 01s', color='LG')
+            rb.render(st, filtered_df, 'Buy Check Morning Down Breakup 01s', height=200, color='LG')
         else:
             empty_df = pd.DataFrame(columns=df.columns)
-            rb.render(st, empty_df, 'Buy Check Morning Down Breakup 01s', color='LG')
+            rb.render(st, empty_df, 'Buy Check Morning Down Breakup 01s', height=200, color='LG')
     with col3:
         df = rb.getdf('buy-check-morning-down-breakup-02')
         filtered_df = df
@@ -1606,7 +1606,7 @@ def main():
             ]
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'Buy Check Morning Down Breakup 02s', color='LG')
+        rb.render(st, filtered_df, 'Buy Check Morning Down Breakup 02s', height=200, color='LG')
     with col5:
         df = rb.getdf('sell-check-morning-up-breakdown-01')
         filtered_df = df
@@ -1625,10 +1625,10 @@ def main():
         except KeyError as e:
             print("")
         if rb.len_ok(len(filtered_df) >= 3):
-            rb.render(st, filtered_df, 'Sell Check Morning Up Breakdown 01s', color='LG')
+            rb.render(st, filtered_df, 'Sell Check Morning Up Breakdown 01s', height=200, color='LG')
         else:
             empty_df = pd.DataFrame(columns=df.columns)
-            rb.render(st, empty_df, 'Sell Check Morning Up Breakdown 01s', color='LG')
+            rb.render(st, empty_df, 'Sell Check Morning Up Breakdown 01s', height=200, color='LG')
     with col6:
         df = rb.getdf('sell-check-morning-up-breakdown-02')
         filtered_df = df
@@ -1647,7 +1647,238 @@ def main():
             ]
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'Sell Check Morning Up Breakdown 02s', color='LG')
+        rb.render(st, filtered_df, 'Sell Check Morning Up Breakdown 02s', height=200, color='LG')
+
+    
+    
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        df = rb.getdf('breakout-morning-buy-01')
+        filtered_df = df
+        try:
+            allowed = rb.news_sentiment_scrips('Bullish')
+            notallowed = rb.news_sentiment_scrips('Bearish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                ((df['PCT_day_change'] > 0.3) | (df['PCT_day_change_pre1'] > 0.3) | (df['PCT_day_change_pre2'] > 0.3)) &
+                ((df['PCT_day_change'] < 1) | (df['forecast_day_PCT10_change'] < 4) | (df['forecast_day_PCT7_change'] < 3)) &
+                (
+                    (
+                        keys.isin(allowed)
+                    ) |
+                    (
+                        (~keys.isin(notallowed)) &
+                        (df['forecast_day_PCT10_change'] < 0) &
+                        (df['PCT_day_change'] > -2) &
+                        (df['PCT_day_change'] < 0.7) &
+                        (df['PCT_day_change_pre1'] < 1) &
+                        (df['PCT_day_change_pre2'] < 1) 
+
+                    ) |
+                    (
+                        (df['PCT_day_change'] > -2) &
+                        (
+                            #(df['systemtime'].str.contains('09:4', case=False, regex=True, na=False)) |
+                            (df['systemtime'].str.contains('09:5', case=False, regex=True, na=False)) |
+                            (df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) |
+                            (df['systemtime'].str.contains('11:', case=False, regex=True, na=False))
+                        )
+                    ) |
+                    (
+                        (df['PCT_day_change'] < -2) &
+                        (~df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                        (~df['systemtime'].str.contains('11:', case=False, regex=True, na=False))
+                    )
+                )
+                ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'breakout-morning-buy-01', height=200, color='LG')
+    with col2:
+        df = rb.getdf('breakout-morning-buy-02')
+        filtered_df = df
+        try:
+            allowed = rb.news_sentiment_scrips('Bullish')
+            notallowed = rb.news_sentiment_scrips('Bearish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                ((df['PCT_day_change'] > 0.3) | (df['PCT_day_change_pre1'] > 0.3) | (df['PCT_day_change_pre2'] > 0.3)) &
+                ((df['PCT_day_change'] < 1) | (df['forecast_day_PCT10_change'] < 4) | (df['forecast_day_PCT7_change'] < 3)) &
+                (
+                    (
+                        keys.isin(allowed)
+                    ) |
+                    (
+                        (~keys.isin(notallowed)) &
+                        (df['forecast_day_PCT10_change'] < 0) &
+                        (df['PCT_day_change'] > -2) &
+                        (df['PCT_day_change'] < 0.7) &
+                        (df['PCT_day_change_pre1'] < 1) &
+                        (df['PCT_day_change_pre2'] < 1) 
+
+                    ) |
+                    (
+                        (df['PCT_day_change'] > -2) &
+                        (
+                            #(df['systemtime'].str.contains('09:4', case=False, regex=True, na=False)) |
+                            (df['systemtime'].str.contains('09:5', case=False, regex=True, na=False)) |
+                            (df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) |
+                            (df['systemtime'].str.contains('11:', case=False, regex=True, na=False))
+                        )
+                    ) |
+                    (
+                        (df['PCT_day_change'] < -2) &
+                        (~df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                        (~df['systemtime'].str.contains('11:', case=False, regex=True, na=False))
+                    )
+                )
+                ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'breakout-morning-buy-02', height=200, color='LG')
+    with col3:
+        df = rb.getdf('breakout-morning-sell-01')
+        filtered_df = df
+        try:
+            allowed = rb.news_sentiment_scrips('Bearish')
+            notallowed = rb.news_sentiment_scrips('Bullish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                ((df['PCT_day_change'] < -0.3) | (df['PCT_day_change_pre1'] < -0.3) | (df['PCT_day_change_pre2'] < -0.3)) &
+                ((df['PCT_day_change'] > -1) | (df['forecast_day_PCT10_change'] > -4) | (df['forecast_day_PCT7_change'] > -3)) &
+                (
+                    (
+                        keys.isin(allowed)
+                    ) |
+                    (
+                        (~keys.isin(notallowed)) &
+                        (df['forecast_day_PCT10_change'] > 0) &
+                        (df['PCT_day_change'] < 2) &
+                        (df['PCT_day_change'] > -0.7) &
+                        (df['PCT_day_change_pre1'] > -1) &
+                        (df['PCT_day_change_pre2'] > -1) 
+
+                    ) |
+                    (
+                        (df['PCT_day_change'] < 2) &
+                        (
+                            #(df['systemtime'].str.contains('09:4', case=False, regex=True, na=False)) |
+                            (df['systemtime'].str.contains('09:5', case=False, regex=True, na=False)) |
+                            (df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) |
+                            (df['systemtime'].str.contains('11:', case=False, regex=True, na=False))
+                        )
+                    ) |
+                    (
+                        (df['PCT_day_change'] > 2) &
+                        (~df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                        (~df['systemtime'].str.contains('11:', case=False, regex=True, na=False))
+                    )
+                )
+                ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'breakout-morning-sell-01', height=200, color='LG')
+    with col4:
+        df = rb.getdf('breakout-morning-sell-02')
+        filtered_df = df
+        try:
+            allowed = rb.news_sentiment_scrips('Bearish')
+            notallowed = rb.news_sentiment_scrips('Bullish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                ((df['PCT_day_change'] < -0.3) | (df['PCT_day_change_pre1'] < -0.3) | (df['PCT_day_change_pre2'] < -0.3)) &
+                ((df['PCT_day_change'] > -1) | (df['forecast_day_PCT10_change'] > -4) | (df['forecast_day_PCT7_change'] > -3)) &
+                (
+                    (
+                        keys.isin(allowed)
+                    ) |
+                    (
+                        (~keys.isin(notallowed)) &
+                        (df['PCT_day_change'] < 2) &
+                        (df['forecast_day_PCT10_change'] > 0) &
+                        (df['PCT_day_change'] > -0.7) &
+                        (df['PCT_day_change_pre1'] > -1) &
+                        (df['PCT_day_change_pre2'] > -1) 
+
+                    ) |
+                    (
+                        (df['PCT_day_change'] < 2) &
+                        (
+                            #(df['systemtime'].str.contains('09:4', case=False, regex=True, na=False)) |
+                            (df['systemtime'].str.contains('09:5', case=False, regex=True, na=False)) |
+                            (df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) |
+                            (df['systemtime'].str.contains('11:', case=False, regex=True, na=False))
+                        )
+                    ) |
+                    (
+                        (df['PCT_day_change'] > 2) &
+                        (~df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                        (~df['systemtime'].str.contains('11:', case=False, regex=True, na=False))
+                    )
+                )
+                ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'breakout-morning-sell-02', height=200, color='LG')
+
+
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        df = rb.getdf('breakout-morning-buy-01')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                ((df['PCT_day_change'] > 0.3) | (df['PCT_day_change_pre1'] > 0.3) | (df['PCT_day_change_pre2'] > 0.3)) &
+                ((df['PCT_day_change'] < 1) | (df['forecast_day_PCT10_change'] < 4) | (df['forecast_day_PCT7_change'] < 3)) &
+                (~df['systemtime'].str.contains('09:1', case=False, regex=True, na=False))
+                ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'breakout-morning-buy-01', height=200)
+    with col2:
+        df = rb.getdf('breakout-morning-buy-02')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                ((df['PCT_day_change'] > 0.3) | (df['PCT_day_change_pre1'] > 0.3) | (df['PCT_day_change_pre2'] > 0.3)) &
+                ((df['PCT_day_change'] < 1) | (df['forecast_day_PCT10_change'] < 4) | (df['forecast_day_PCT7_change'] < 3)) &
+                ((~df['systemtime'].str.contains('09:', case=False, regex=True, na=False)) 
+                |
+                (df['PCT_day_change'] < 1.5)
+                )
+                ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'breakout-morning-buy-02', height=200)
+    with col3:
+        df = rb.getdf('breakout-morning-sell-01')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                ((df['PCT_day_change'] < -0.3) | (df['PCT_day_change_pre1'] < -0.3) | (df['PCT_day_change_pre2'] < -0.3)) &
+                ((df['PCT_day_change'] > -1) | (df['forecast_day_PCT10_change'] > -4) | (df['forecast_day_PCT7_change'] > -3)) &
+                (~df['systemtime'].str.contains('09:1', case=False, regex=True, na=False))
+                ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'breakout-morning-sell-01', height=200)
+    with col4:
+        df = rb.getdf('breakout-morning-sell-02')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                ((df['PCT_day_change'] < -0.3) | (df['PCT_day_change_pre1'] < -0.3) | (df['PCT_day_change_pre2'] < -0.3)) &
+                ((df['PCT_day_change'] > -1) | (df['forecast_day_PCT10_change'] > -4) | (df['forecast_day_PCT7_change'] > -3)) &
+                (
+                    (~df['systemtime'].str.contains('09:', case=False, regex=True, na=False)) 
+                    |
+                    (df['PCT_day_change'] > -1.5)
+                )
+                ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'breakout-morning-sell-02', height=200)
+
 
     
     
