@@ -1534,6 +1534,11 @@ def print_summary(stats: RunStats) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Upsert High- and Med-conviction Bullish investment ideas")
     parser.add_argument("--only", choices=("breakout", "orderbook", "celebrity", "deals"))
+    parser.add_argument(
+        "--with-celebrity",
+        action="store_true",
+        help="Also run the slow celebrity stage in a full run (skipped by default)",
+    )
     parser.add_argument("--months", type=int, default=6)
     parser.add_argument("--celebrity-months", type=int, default=3)
     parser.add_argument("--deal-days", type=int, default=30, help="Window for stored NSE bulk/block deals")
@@ -1585,6 +1590,9 @@ def main() -> None:
     )
     for name, stage in stages:
         if selected not in {"all", name}:
+            continue
+        if name == "celebrity" and selected == "all" and not args.with_celebrity:
+            print(f"[{datetime.now():%H:%M:%S}] celebrity skipped (default; use --with-celebrity or --only celebrity)")
             continue
         started = time.time()
         print(f"[{datetime.now():%H:%M:%S}] {name} start")

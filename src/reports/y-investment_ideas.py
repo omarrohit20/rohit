@@ -1,4 +1,6 @@
 """Long, medium, and short investment ideas stored in Nsedata."""
+from datetime import date
+
 import pandas as pd
 import streamlit as st
 
@@ -32,7 +34,11 @@ PREFERRED = [
     "target_price",
     "target_pct",
     "target_days",
+    "insertion_date",
     "target_date",
+    "current_close",
+    "actual_pct",
+    "close_date",
     "target_reason",
     "stoploss",
     "conviction",
@@ -62,7 +68,6 @@ PREFERRED = [
     "screener_cons",
     "source",
     "as_of_date",
-    "insertion_date",
     "horizon_label",
 ]
 
@@ -80,6 +85,7 @@ def _load(collection: str) -> pd.DataFrame:
     if "symbol" in frame.columns:
         frame["scrip"] = frame["symbol"]
     _fill_target(frame)
+    _fill_actual(frame)
     if "insertion_date" in frame.columns:
         frame["_sort"] = pd.to_datetime(frame["insertion_date"], errors="coerce")
         frame = frame.sort_values("_sort", ascending=False, na_position="last").drop(columns=["_sort"])
@@ -104,6 +110,51 @@ def _fill_target(frame: pd.DataFrame) -> None:
         frame["target_days"] = stored("target_days").fillna((due - start).dt.days)
 
 
+@st.cache_data(ttl=86400, show_spinner=False)
+def _latest_closes(symbols: tuple, day: str) -> dict:
+    """Latest (date, close) per symbol from Nsedata.history, in one query.
+
+    Cached for the day: `day` is part of the cache key, so a new date refetches.
+    """
+    if not symbols:
+        return {}
+    pipeline = [
+        {"$match": {"dataset_code": {"$in": list(symbols)}}},
+        {"$project": {
+            "_id": 0,
+            "dataset_code": 1,
+            "first": {"$arrayElemAt": ["$data", 0]},
+            "last": {"$arrayElemAt": ["$data", -1]},
+        }},
+    ]
+    out = {}
+    for doc in rb.dbnse["history"].aggregate(pipeline):
+        bars = [bar for bar in (doc.get("first"), doc.get("last")) if bar and len(bar) > 4]
+        if not bars:
+            continue
+        # Bars are [date, open, high, low, close, volume]; take the newer end.
+        bar = max(bars, key=lambda row: str(row[0]))
+        try:
+            out[doc["dataset_code"]] = (str(bar[0]), float(bar[4]))
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def _fill_actual(frame: pd.DataFrame) -> None:
+    """Add current close, its date, and actual % change from buy price."""
+    if "scrip" not in frame.columns:
+        return
+    symbols = tuple(sorted({str(sym) for sym in frame["scrip"].dropna()}))
+    closes = _latest_closes(symbols, date.today().isoformat())
+    frame["current_close"] = frame["scrip"].map(lambda sym: closes.get(sym, (None, None))[1])
+    frame["close_date"] = frame["scrip"].map(lambda sym: closes.get(sym, (None, None))[0])
+    if "buy_price" in frame.columns:
+        buy = pd.to_numeric(frame["buy_price"], errors="coerce")
+        close = pd.to_numeric(frame["current_close"], errors="coerce")
+        frame["actual_pct"] = ((close - buy) / buy.where(buy > 0) * 100).round(2)
+
+
 def _filter(frame: pd.DataFrame, idea_type: str, query: str) -> pd.DataFrame:
     out = frame
     if idea_type and idea_type != "All" and "idea_type" in out.columns:
@@ -122,6 +173,27 @@ def _filter(frame: pd.DataFrame, idea_type: str, query: str) -> pd.DataFrame:
     return out.reset_index(drop=True)
 
 
+def _pct_colour(value) -> str:
+    """Green background for a gain, red for a loss, none for flat or missing."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return ""
+    if pd.isna(number) or number == 0:
+        return ""
+    if number > 0:
+        return "background-color: #C6F6D5; color: #22543D"
+    return "background-color: #FEB2B2; color: #742A2A"
+
+
+def _styled(frame: pd.DataFrame):
+    if "actual_pct" not in frame.columns:
+        return frame
+    style = frame.style
+    colour = getattr(style, "map", None) or style.applymap
+    return colour(_pct_colour, subset=["actual_pct"])
+
+
 def _show(frame: pd.DataFrame, widget_name: str) -> None:
     columns = [column for column in PREFERRED if column in frame.columns]
     extra = [column for column in frame.columns if column not in columns and column != "dedupe_key"]
@@ -132,7 +204,11 @@ def _show(frame: pd.DataFrame, widget_name: str) -> None:
         "target_price": st.column_config.NumberColumn("Target", format="%.2f"),
         "target_pct": st.column_config.NumberColumn("Target %", format="%.1f%%"),
         "target_days": st.column_config.NumberColumn("Days", format="%d"),
+        "insertion_date": st.column_config.DateColumn("Inserted", format="YYYY-MM-DD"),
         "target_date": st.column_config.TextColumn("Target by"),
+        "current_close": st.column_config.NumberColumn("Close", format="%.2f"),
+        "actual_pct": st.column_config.NumberColumn("Actual %", format="%.1f%%"),
+        "close_date": st.column_config.TextColumn("Close date"),
         "target_reason": st.column_config.TextColumn("Target reason", width="medium"),
         "stoploss": st.column_config.NumberColumn("Stop", format="%.2f"),
         "probability_score": st.column_config.NumberColumn("Prob%"),
@@ -153,7 +229,7 @@ def _show(frame: pd.DataFrame, widget_name: str) -> None:
     }
     news_preview.display_dataframe(
         st,
-        frame,
+        _styled(frame),
         height=height,
         column_order=order,
         column_config=config,

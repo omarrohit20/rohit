@@ -35,7 +35,8 @@ python indian-trading-skills/skills/investment-ideas/scripts/run_investment_idea
 
 | Flag | Default | Meaning |
 |------|---------|---------|
-| `--only` | all | `breakout`, `orderbook`, `deals`, or `celebrity` |
+| `--only` | all except celebrity | `breakout`, `orderbook`, `deals`, or `celebrity` |
+| `--with-celebrity` | off | Also run the celebrity stage in a full run. A full run skips celebrity by default because it is slow; `--only celebrity` runs it alone |
 | `--months` | `6` | Lookback for `breakoutYH`, `breakoutY2H`, and `nearY5H` |
 | `--celebrity-months` | `3` | Latest quarter end must fall inside this window |
 | `--deal-days` | `30` | Window over stored NSE bulk/block deals |
