@@ -1589,7 +1589,7 @@ def main():
             empty_df = pd.DataFrame(columns=df.columns)
             rb.render(st, empty_df, 'Buy Check Morning Down Breakup 01s', height=200, color='LG')
     with col3:
-        df = rb.getdf('buy-check-morning-down-breakup-02')
+        df = rb.getdf('buy-check-morning-down-breakup-00')
         filtered_df = df
         try:
             filtered_df = df[
@@ -1630,7 +1630,7 @@ def main():
             empty_df = pd.DataFrame(columns=df.columns)
             rb.render(st, empty_df, 'Sell Check Morning Up Breakdown 01s', height=200, color='LG')
     with col6:
-        df = rb.getdf('sell-check-morning-up-breakdown-02')
+        df = rb.getdf('sell-check-morning-up-breakdown-00')
         filtered_df = df
         try:
             filtered_df = df[
@@ -1649,7 +1649,6 @@ def main():
             print("")
         rb.render(st, filtered_df, 'Sell Check Morning Up Breakdown 02s', height=200, color='LG')
 
-    
     
     col1, col2, col3, col4 = st.columns(4)
     with col1:

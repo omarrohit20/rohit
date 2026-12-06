@@ -1938,6 +1938,123 @@ def main():
     st.divider()
     st.divider()
 
+    col10, col1, col30, col3= st.columns(4)
+    with col10:
+        df = rb.getdf('buy_all_processor')
+        expected_columns = list(set(df.columns))
+        empty_df = pd.DataFrame(columns=expected_columns)
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (~df['filter3'].str.startswith('ReversalHighYear', na=False)) &
+                (~df['filter3'].str.startswith('ReversalHighMonth6', na=False)) &
+                (~df['processor'].str.contains('cash-buy-morning-volume')) &
+                (~df['processor'].str.contains('crossed-day-high')) &
+                (~df['processor'].str.contains('09_30:checkChartBuy')) &
+                (~df['processor'].str.contains('buy-breakout')) &
+                (df['filter'].str.contains('MLBuy', case=False, regex=True, na=False))
+                ]
+        except KeyError as e:
+            print("")
+        if rb.len_ok(len(filtered_df) >= 1):
+            rb.render(st, filtered_df, 'BuyAllProcessor-MLBuy', color='LG')
+        else:
+            rb.render(st, empty_df, 'BuyAllProcessor-MLBuy', color='LG')
+    with col1:
+        df = rb.getdf('buy_all_processor')
+        expected_columns = list(set(df.columns))
+        empty_df = pd.DataFrame(columns=expected_columns)
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (~df['filter3'].str.startswith('ReversalHighYear', na=False)) &
+                (~df['filter3'].str.startswith('ReversalHighMonth6', na=False)) &
+                (df['PCT_change'] > (df['PCT_day_change'] + 0.2)) &
+                (abs(df['PCT_day_change']) >= 0.35) &
+                (abs(df['yearHighChange']) >= 10) &
+                (abs(df['month3HighChange']) >= 5) &
+                (abs(df['monthHighChange']) >= 2.5) &
+                (abs(df['yearLowChange']) >= 5) &
+                (~df['processor'].str.contains('cash-buy-morning-volume')) &
+                (~df['processor'].str.contains('Check-News')) &
+                (~df['processor'].str.contains('supertrend')) &
+                (~df['processor'].str.contains('09_30:checkChartBuy')) &
+                (~df['processor'].str.contains('Sell-morningDown')) &
+                (~df['processor'].str.contains('buy-breakout')) &
+                ((df['PCT_day_change'] > 0.3) | (df['PCT_day_change_pre1'] > 0.3)) &
+                ((df['PCT_day_change_pre1'] > 0.1) | (df['PCT_day_change_pre2'] > 0.1) | (~df['processor'].str.contains('buy-breakout'))) &
+                (~df['processor'].str.contains('Breakout-Buy-after-10')) &
+                (~df['processor'].str.contains('1-Bbuyy-morningUp')) &
+                (~df['systemtime'].str.contains('10:3', case=False, regex=True, na=False)) &
+                (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
+                (~df['systemtime'].str.contains('10:5', case=False, regex=True, na=False)) &
+                (~df['systemtime'].str.contains('11:', case=False, regex=True, na=False))
+                ]
+        except KeyError as e:
+            print("")
+        if rb.len_ok(len(filtered_df) >= 2):
+            rb.render(st, filtered_df, 'BuyAllProcessor', color='LG')
+        else:
+            rb.render(st, empty_df, 'BuyAllProcessor', color='LG')
+    with col30:
+        df = rb.getdf('sell_all_processor')
+        expected_columns = list(set(df.columns))
+        empty_df = pd.DataFrame(columns=expected_columns)
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (~df['filter3'].str.startswith('ReversalLowYear', na=False)) &
+                (~df['filter3'].str.startswith('ReversalLowMonth6', na=False)) &
+                (~df['processor'].str.contains('cash-sell-morning-volume')) &
+                (~df['processor'].str.contains('crossed-day-low')) &
+                (~df['processor'].str.contains('09_30:checkChartSell')) &
+                (~df['processor'].str.contains('sell-breakout')) &
+                (df['filter'].str.contains('MLSell', case=False, regex=True, na=False))
+                ]
+        except KeyError as e:
+            print("")
+        if rb.len_ok(len(filtered_df) >= 1):
+            rb.render(st, filtered_df, 'SellAllProcessor-MLSell', color='LG')
+        else:
+            rb.render(st, empty_df, 'SellAllProcessor-MLSell', color='LG')
+    with col3:
+        df = rb.getdf('sell_all_processor')
+        expected_columns = list(set(df.columns))
+        empty_df = pd.DataFrame(columns=expected_columns)
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (~df['filter3'].str.startswith('ReversalLowYear', na=False)) &
+                (~df['filter3'].str.startswith('ReversalLowMonth6', na=False)) &
+                (df['PCT_change'] < (df['PCT_day_change'] - 0.2)) &
+                (abs(df['PCT_day_change']) >= 0.35) &
+                (abs(df['yearLowChange']) >= 10) &
+                (abs(df['month3LowChange']) >= 5) &
+                (abs(df['monthLowChange']) >= 2.5) &
+                (abs(df['yearHighChange']) >= 5) &
+                (~df['processor'].str.contains('cash-sell-morning-volume')) &
+                (~df['processor'].str.contains('Check-News')) &
+                (~df['processor'].str.contains('supertrend')) &
+                (~df['processor'].str.contains('09_30:checkChartSell')) &
+                (~df['processor'].str.contains('Buy-morningup')) &
+                (~df['processor'].str.contains('sell-breakout')) &
+                ((df['PCT_day_change'] < -0.3) | (df['PCT_day_change_pre1'] < -0.3)) &
+                ((df['PCT_day_change_pre1'] < -0.1) | (df['PCT_day_change_pre2'] < -0.1) | (~df['processor'].str.contains('sell-breakout'))) &
+                (~df['processor'].str.contains('Breakout-Sell-after-10')) &
+                (~df['processor'].str.contains('1-Sselll-morningDown')) &
+                (~df['systemtime'].str.contains('10:3', case=False, regex=True, na=False)) &
+                (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
+                (~df['systemtime'].str.contains('10:5', case=False, regex=True, na=False)) &
+                (~df['systemtime'].str.contains('11:', case=False, regex=True, na=False))
+                ]
+        except KeyError as e:
+            print("")
+        if rb.len_ok(len(filtered_df) >= 2):
+            rb.render(st, filtered_df, 'SellAllProcessor', color='LG')
+        else:
+            rb.render(st, empty_df, 'SellAllProcessor', color='LG')
+    
+
     col1, col2, col3, col4 = st.columns(4)
     with col1:
         df = rb.getdf('morning-volume-breakout-buy')
@@ -2003,6 +2120,95 @@ def main():
                 print("")
             rb.render(st, filtered_df, 'week2LowLT0')
     
+
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        df = rb.getdf('morning-volume-breakout-buy')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (df['forecast_day_PCT10_change'] < 0.5) &
+                (~df['systemtime'].str.contains('09:20', case=False, na=False)) &
+                (df['PCT_day_change'] < 2) &
+                (df['monthLowChange'] < 4) &
+                (df['monthHighChange'] < -5) &
+                (df['month3HighChange'] < -5) &
+                (df['month3LowChange'] > 3) &
+                (df['PCT_day_change_pre1'] < 2) &
+                (df['year5HighChange'] < -10) &
+                (df['weekLowChange'] > 1) &
+                (df['week2LowChange'] > 1) &
+                (df['PCT_change'] > -1.5) &
+                (df['yearHighChange'] > -25) &
+                (abs(df['monthHighChange']) > abs( df['monthLowChange']))
+                ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'MorningVolumeBreakoutBuys + NearMonthLow', dontapplybreakout=True, color='LG', height=150)
+    with col2:
+        df = rb.getdf('morning-volume-breakout-buy')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (df['forecast_day_PCT10_change'] < 0.5) &
+                (df['PCT_day_change'] < 2) &
+                (df['monthLowChange'] < 5) &
+                (df['monthHighChange'] < -3) &
+                (df['month3HighChange'] < -3) &
+                (df['month3LowChange'] > 3) &
+                (df['PCT_day_change_pre1'] < 2) &
+                (df['year5HighChange'] < -10) &
+                (df['month3HighChange'] > -10) &
+                (df['weekHighChange'] > -2) &
+                (df['weekHighChange'] < -1) &
+                (abs(df['monthHighChange']) > abs( df['monthLowChange']))
+                ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'MorningVolumeBreakoutBuys + NearMonthLow', dontapplybreakout=True, color='LG', height=150)
+    with col3:
+        df = rb.getdf('morning-volume-breakout-sell')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (df['forecast_day_PCT10_change'] > -0.5) &
+                (~df['systemtime'].str.contains('09:20', case=False, na=False)) &
+                (df['PCT_day_change'] < -1.5) &
+                (df['PCT_day_change'] > -4.5) &
+                (df['PCT_day_change_pre1'] > 0.5) &
+                (df['monthHighChange'] > -5) &
+                (df['forecast_day_PCT10_change'] < 4) &
+                (df['PCT_change'] < -2) &
+                (df['monthLowChange'] > 5) &
+                (df['month3LowChange'] > 5) &
+                (abs(df['monthHighChange']) < abs( df['monthLowChange']))
+                ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'MorningVolumeBreakoutSells + NearMonthHigh', dontapplybreakout=True, color='LG', height=150)
+    with col4:
+        df = rb.getdf('morning-volume-breakout-sell')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (df['forecast_day_PCT10_change'] > -0.5) &
+                (df['PCT_day_change'] > -2) &
+                (df['monthHighChange'] > -5) &
+                (df['monthLowChange'] > 3) &
+                (df['month3LowChange'] > 3) &
+                (df['month3HighChange'] < -3) &
+                (df['PCT_day_change_pre1'] > -2) &
+                (df['year5HighChange'] < -10) &
+                (df['month3LowChange'] < 10) &
+                (df['weekLowChange'] < 2) &
+                (df['weekLowChange'] > 1) &
+                (abs(df['monthHighChange']) < abs( df['monthLowChange']))
+                ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'MorningVolumeBreakoutSells + NearMonthHigh', dontapplybreakout=True, color='LG', height=150)
+
+
     
     col0, col1, col2, col3, col4, col5 = st.columns(6)
     with col0:
@@ -2153,6 +2359,88 @@ def main():
             pass
         rb.render(st, filtered_df, 'Crossed Day Lows', height=200, renderf10sell00=True)
 
+    
+    col0, col1, col2, col3, col4, col5 = st.columns(6)
+    with col0:
+        df = rb.getdf('supertrend-morning-buy').head(1)
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (abs(df['PCT_day_change']) < 1.3) &
+                (df['forecast_day_PCT10_change'] < 1) &
+                (df['forecast_day_PCT10_change'] > -1) &
+                (df['systemtime'].str.contains('10:', case=False, regex=True, na=False))
+                ]
+        except KeyError as e:
+            pass
+        rb.render(st, filtered_df, 'Supertrend Morning Buy', height=200, renderf10buy00=True)
+    with col1:
+        df = rb.getdf('09_30:checkChartBuy/Sell-morningDown(LastDaybeforeGT0-OR-MidacpCrossedMorningHigh)')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (abs(df['PCT_day_change']) < 1.3) &
+                (df['forecast_day_PCT10_change'] < 1) &
+                (df['forecast_day_PCT10_change'] > -1) &
+                (df['systemtime'].str.contains('10:', case=False, regex=True, na=False))
+                ]
+        except KeyError as e:
+            pass
+        rb.render(st, filtered_df, 'Crossed 2 Day Highs', height=200, renderf10buy00=True)
+    with col2:
+        df = rb.getdf('crossed-day-high')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (abs(df['PCT_day_change']) < 1.3) &
+                (df['forecast_day_PCT10_change'] < 1) &
+                (df['forecast_day_PCT10_change'] > -1) &
+                (df['systemtime'].str.contains('10:', case=False, regex=True, na=False))
+                ]
+        except KeyError as e:
+            pass
+        rb.render(st, filtered_df, 'Crossed Day Highs', height=200, renderf10buy00=True)
+    with col3:
+        df = rb.getdf('supertrend-morning-sell')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (abs(df['PCT_day_change']) < 1.3) &
+                (df['forecast_day_PCT10_change'] < 1) &
+                (df['forecast_day_PCT10_change'] > -1) &
+                (df['systemtime'].str.contains('10:', case=False, regex=True, na=False))
+                ]
+        except KeyError as e:
+            pass
+        rb.render(st, filtered_df, 'Supertrend Morning Sell', height=200, renderf10sell00=True)
+    with col4:
+        df = rb.getdf('09_30:checkChartSell/Buy-morningup(LastDaybeforeLT0-OR-MidacpCrossedMorningLow)')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (abs(df['PCT_day_change']) < 1.3) &
+                (df['forecast_day_PCT10_change'] < 1) &
+                (df['forecast_day_PCT10_change'] > -1) &
+                (df['systemtime'].str.contains('10:', case=False, regex=True, na=False))
+                ]
+        except KeyError as e:
+            pass
+        rb.render(st, filtered_df, 'Crossed 2 Day Lows', height=200, renderf10sell00=True)
+    with col5:
+        df = rb.getdf('crossed-day-low')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (abs(df['PCT_day_change']) < 1.3) &
+                (df['forecast_day_PCT10_change'] < 1) &
+                (df['forecast_day_PCT10_change'] > -1) &
+                (df['systemtime'].str.contains('10:', case=False, regex=True, na=False))
+                ]
+        except KeyError as e:
+            pass
+        rb.render(st, filtered_df, 'Crossed Day Lows', height=200, renderf10sell00=True)
+
+    
     col0, col1, col2, col3, col4, col5 = st.columns(6)
     with col0:
         df = rb.getdf('supertrend-morning-buy').head(1)
