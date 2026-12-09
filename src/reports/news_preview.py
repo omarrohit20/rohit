@@ -14,8 +14,8 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 PURPLE_BG = "#E9D5FF"  # popup row: headline published today
-ORANGE_BG = "#FED7AA"  # news icon: company news or analyst call today
-YELLOW_BG = "#FFF59D"
+ORANGE_BG = "#FED7AA"  # news icon: company news today
+YELLOW_BG = "#FFF59D"  # news icon: analyst call today; popup row: published yesterday
 GREY_BG = "#E5E7EB"  # news icon: company news yesterday / analyst call in last 2 days
 # Match scan-news-conviction SCAN_TABLES in ingest_scan_news.py
 BREAKOUT_SCAN_TABLES = frozenset({
@@ -554,7 +554,9 @@ def _icon_strip_page(scrips, news_map, height, sort_button_container=None):
         sentiment = str((doc or {}).get("overall_sentiment") or "").strip().title()
         conviction = str((doc or {}).get("conviction") or "").strip().title()
         score_detail = f" · {sentiment} {conviction} conviction" if sentiment and conviction else ""
-        if recency == "today":
+        if recency == "today" and analyst_today:
+            cls = "nws-ico recent-analyst" + sent_cls  # yellow: analyst call today
+        elif recency == "today":
             cls = "nws-ico recent-today" + sent_cls
         elif recency == "recent":
             cls = "nws-ico recent-grey" + sent_cls
@@ -589,6 +591,9 @@ def _icon_strip_page(scrips, news_map, height, sort_button_container=None):
   .nws-ico.recent-today{{background:{ORANGE_BG};border-radius:4px;font-weight:700;
     box-shadow:inset 0 0 0 1px #fb923c;}}
   .nws-ico.recent-today:hover{{background:#fdba74;}}
+  .nws-ico.recent-analyst{{background:{YELLOW_BG};border-radius:4px;font-weight:700;
+    box-shadow:inset 0 0 0 1px #eab308;}}
+  .nws-ico.recent-analyst:hover{{background:#fde047;}}
   .nws-ico.recent-grey{{background:{GREY_BG};border-radius:4px;font-weight:700;
     box-shadow:inset 0 0 0 1px #9ca3af;}}
   .nws-ico.recent-grey:hover{{background:#d1d5db;}}
