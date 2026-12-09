@@ -380,6 +380,109 @@ def main():
     
 
     st.divider()
+
+
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        filtered_df = rb.getdf('buy-breakout')
+        try:
+            filtered_df = filtered_df[
+                (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                (abs(filtered_df['PCT_day_change']) < abs(filtered_df['PCT_day_change_pre1'])) &
+                (filtered_df['PCT_day_change_pre2'] < 1) &
+                (filtered_df['PCT_day_change_pre1'] > 1.7)
+                ].sort_values('PCT_day_change_pre1', ascending=False).head(2)
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'buy-breakout', height=200)
+    with col2:
+        filtered_df = rb.getdf('morning-volume-breakout-buy')
+        try:
+            filtered_df = filtered_df[
+                (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                (abs(filtered_df['PCT_day_change']) < abs(filtered_df['PCT_day_change_pre1'])) &
+                (filtered_df['PCT_day_change_pre2'] < 1) &
+                (filtered_df['PCT_day_change_pre1'] > 1.7)
+                ].sort_values('PCT_day_change_pre1', ascending=False).head(2)
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'morning-volume-breakout-sell', height=200)
+    with col3:
+        filtered_df = rb.getdf('sell-breakout')
+        try:
+            filtered_df = filtered_df[
+                (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                (abs(filtered_df['PCT_day_change']) < abs(filtered_df['PCT_day_change_pre1'])) &
+                (filtered_df['PCT_day_change_pre2'] > -1) &
+                (filtered_df['PCT_day_change_pre1'] < -1.7)
+                ].sort_values('PCT_day_change_pre1', ascending=True).head(2)
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'sell-breakout', height=200)
+    with col4:
+        filtered_df = rb.getdf('morning-volume-breakout-sell')
+        try:
+            filtered_df = filtered_df[
+                (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                (abs(filtered_df['PCT_day_change']) < abs(filtered_df['PCT_day_change_pre1'])) &
+                (filtered_df['PCT_day_change_pre2'] > -1) &
+                (filtered_df['PCT_day_change_pre1'] < -1.7)
+                ].sort_values('PCT_day_change_pre1', ascending=True).head(2)
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'morning-volume-breakout-sell', height=200)
+
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        filtered_df = rb.getdf('buy-breakout')
+        try:
+            filtered_df = filtered_df[
+                (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                (abs(filtered_df['PCT_day_change']) < abs(filtered_df['PCT_day_change_pre1'])) &
+                (filtered_df['PCT_day_change_pre2'] > -1) &
+                (filtered_df['PCT_day_change_pre1'] < -1.7)
+                ].sort_values('PCT_day_change_pre1', ascending=True).head(2)
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'buy-breakout', height=200)
+    with col2:
+        filtered_df = rb.getdf('morning-volume-breakout-buy')
+        try:
+            filtered_df = filtered_df[
+                (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                (abs(filtered_df['PCT_day_change']) < abs(filtered_df['PCT_day_change_pre1'])) &
+                (filtered_df['PCT_day_change_pre2'] > -1) &
+                (filtered_df['PCT_day_change_pre1'] < -1.7)
+                ].sort_values('PCT_day_change_pre1', ascending=True).head(2)
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'morning-volume-breakout-sell', height=200)
+    with col3:
+        filtered_df = rb.getdf('sell-breakout')
+        try:
+            filtered_df = filtered_df[
+                (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                (abs(filtered_df['PCT_day_change']) < abs(filtered_df['PCT_day_change_pre1'])) &
+                (filtered_df['PCT_day_change_pre2'] < 1) &
+                (filtered_df['PCT_day_change_pre1'] > 1.7)
+                ].sort_values('PCT_day_change_pre1', ascending=False).head(2)
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'sell-breakout', height=200)
+    with col4:
+        filtered_df = rb.getdf('morning-volume-breakout-sell')
+        try:
+            filtered_df = filtered_df[
+                (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                (abs(filtered_df['PCT_day_change']) < abs(filtered_df['PCT_day_change_pre1'])) &
+                (filtered_df['PCT_day_change_pre2'] < 1) &
+                (filtered_df['PCT_day_change_pre1'] > 1.7)
+                ].sort_values('PCT_day_change_pre1', ascending=False).head(2)
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'morning-volume-breakout-sell', height=200)
+
+
     st.divider()
 
     
