@@ -1669,10 +1669,12 @@ def main():
         df = rb.getdf('breakout-morning-buy-01')
         filtered_df = df
         try:
+            bearish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bearish', 'High')
             allowed = rb.news_sentiment_scrips('Bullish')
             notallowed = rb.news_sentiment_scrips('Bearish')
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                (~keys.isin(bearish_high_scan_news)) &
                 ((df['PCT_day_change'] > 0.3) | (df['PCT_day_change_pre1'] > 0.3) | (df['PCT_day_change_pre2'] > 0.3)) &
                 ((df['PCT_day_change'] < 1) | (df['forecast_day_PCT10_change'] < 4) | (df['forecast_day_PCT7_change'] < 3)) &
                 (
@@ -1711,10 +1713,12 @@ def main():
         df = rb.getdf('breakout-morning-buy-02')
         filtered_df = df
         try:
+            bearish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bearish', 'High')
             allowed = rb.news_sentiment_scrips('Bullish')
             notallowed = rb.news_sentiment_scrips('Bearish')
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                (~keys.isin(bearish_high_scan_news)) &
                 ((df['PCT_day_change'] > 0.3) | (df['PCT_day_change_pre1'] > 0.3) | (df['PCT_day_change_pre2'] > 0.3)) &
                 ((df['PCT_day_change'] < 1) | (df['forecast_day_PCT10_change'] < 4) | (df['forecast_day_PCT7_change'] < 3)) &
                 (
@@ -1753,10 +1757,12 @@ def main():
         df = rb.getdf('breakout-morning-sell-01')
         filtered_df = df
         try:
+            bullish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bullish', 'High')
             allowed = rb.news_sentiment_scrips('Bearish')
             notallowed = rb.news_sentiment_scrips('Bullish')
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                (~keys.isin(bullish_high_scan_news)) &
                 ((df['PCT_day_change'] < -0.3) | (df['PCT_day_change_pre1'] < -0.3) | (df['PCT_day_change_pre2'] < -0.3)) &
                 ((df['PCT_day_change'] > -1) | (df['forecast_day_PCT10_change'] > -4) | (df['forecast_day_PCT7_change'] > -3)) &
                 (
@@ -1795,10 +1801,12 @@ def main():
         df = rb.getdf('breakout-morning-sell-02')
         filtered_df = df
         try:
+            bullish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bullish', 'High')
             allowed = rb.news_sentiment_scrips('Bearish')
             notallowed = rb.news_sentiment_scrips('Bullish')
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                (~keys.isin(bullish_high_scan_news)) &
                 ((df['PCT_day_change'] < -0.3) | (df['PCT_day_change_pre1'] < -0.3) | (df['PCT_day_change_pre2'] < -0.3)) &
                 ((df['PCT_day_change'] > -1) | (df['forecast_day_PCT10_change'] > -4) | (df['forecast_day_PCT7_change'] > -3)) &
                 (
