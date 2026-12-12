@@ -144,6 +144,8 @@ def main():
     #         print("")
     #     rb.render(st, df, 'Crossed Day Lows', color='LG', renderf10sell01=True, height=150)
 
+    st.text('Ignore Buy news today in orange(not analyst) false breakout, Ignore sell news today in orange(not analyst) false breakdown')
+    st.text('Ignore Buy Bearish if COUNT > 2 and midcap opened down and touched GT0 by 9:35 or 9:40, Ignore sell Bullish if COUNT > 2 andmidcap opened up and touched Lt0 by 9:35 or 9:40')
     col1, col2, col3, col4 = st.columns(4)
     with col1:
         df = rb.getdf('buy-breakout')
@@ -159,6 +161,7 @@ def main():
                 (df['PCT_day_change_pre1'] <= 2.5) &
                 # (df['PCT_day_change_pre2'] <= 2) &
                 (df['PCT_day_change'] < 3) &
+                # ((df['PCT_day_change'] > -1.5) | (abs(df['PCT_day_change_pre1']) > 1.3) | (abs(df['PCT_day_change_pre2']) > 1.3)) &
                 ((df['PCT_day_change'] > -2.5) | keys.isin(bearish_high_scan_news)) &
                 ((~df['systemtime'].str.contains('09:4', case=False, na=False)) | keys.isin(bearish_high_scan_news)) &
                 ((~df['systemtime'].str.contains('09:5', case=False, na=False)) | keys.isin(bearish_high_scan_news)) &
@@ -181,6 +184,7 @@ def main():
                 (df['PCT_day_change_pre1'] <= 2.5) &
                 # (df['PCT_day_change_pre2'] <= 2) &
                 (df['PCT_day_change'] < 3) &
+                # ((df['PCT_day_change'] > -1.5) | (abs(df['PCT_day_change_pre1']) > 1.3) | (abs(df['PCT_day_change_pre2']) > 1.3)) &
                 ((df['PCT_day_change'] > -2.5) | keys.isin(bearish_high_scan_news)) &
                 ((~df['systemtime'].str.contains('09:4', case=False, na=False)) | keys.isin(bearish_high_scan_news)) &
                 ((~df['systemtime'].str.contains('09:5', case=False, na=False)) | keys.isin(bearish_high_scan_news)) &
@@ -203,6 +207,7 @@ def main():
                 (df['PCT_day_change_pre1'] >= -2.5) &
                 # (df['PCT_day_change_pre2'] >= -2) &
                 (df['PCT_day_change'] > -3) &
+                # ((df['PCT_day_change'] < 1.5) | (abs(df['PCT_day_change_pre1']) > 1.3) | (abs(df['PCT_day_change_pre2']) > 1.3)) &
                 ((df['PCT_day_change'] < 2.5) | keys.isin(bullish_high_scan_news)) &
                 ((~df['systemtime'].str.contains('09:4', case=False, na=False)) | keys.isin(bullish_high_scan_news)) &
                 ((~df['systemtime'].str.contains('09:5', case=False, na=False)) | keys.isin(bullish_high_scan_news)) &
@@ -225,6 +230,7 @@ def main():
                 (df['PCT_day_change_pre1'] >= -2.5) &
                 # (df['PCT_day_change_pre2'] >= -2) &
                 (df['PCT_day_change'] > -3) &
+                # ((df['PCT_day_change'] < 1.5) | (abs(df['PCT_day_change_pre1']) > 1.3) | (abs(df['PCT_day_change_pre2']) > 1.3)) &
                 ((df['PCT_day_change'] < 2.5) | keys.isin(bullish_high_scan_news)) &
                 ((~df['systemtime'].str.contains('09:4', case=False, na=False)) | keys.isin(bullish_high_scan_news)) &
                 ((~df['systemtime'].str.contains('09:5', case=False, na=False)) | keys.isin(bullish_high_scan_news)) &
@@ -234,7 +240,7 @@ def main():
             print("")
         rb.render(st, filtered_df, 'morning-volume-breakout-sell', color='LG', height=150)
 
-    
+    st.text('Ignore Buy news today in orange(not analyst) false breakout, Ignore sell news today in orange(not analyst) false breakdown')
     col1, col2, col3, col4 = st.columns(4)
     with col1:
         df = rb.getintersectdf('morning-volume-bs', 'cash-buuy')
@@ -325,7 +331,7 @@ def main():
             print("")
         rb.render(st, filtered_df, 'cash-seell', color='LG', height=150)
 
-
+    st.text('Ignore Buy if midcap opened up and touched LT0 by 9:35 or 9:40, Ignore sell if midcap opened down and touched GT0 by 9:35 or 9:40')
     col1, col3 = st.columns(2)
     with col1:
         df = rb.getdf('buy_all_processor')
@@ -388,57 +394,83 @@ def main():
         try:
             filtered_df = filtered_df[
                 (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
-                (abs(filtered_df['PCT_day_change']) < abs(filtered_df['PCT_day_change_pre1'])) &
+                (abs(filtered_df['PCT_day_change']) < 2) &
+                (
+                    ((abs(filtered_df['PCT_day_change']) + 3.5) < abs(filtered_df['PCT_day_change_pre1'])) |
+                    (abs(filtered_df['PCT_day_change']) < 1.7)
+                ) &
+                ((abs(filtered_df['PCT_day_change']) + 1.3) < abs(filtered_df['PCT_day_change_pre1'])) &
                 (filtered_df['PCT_day_change_pre2'] < 1) &
                 (filtered_df['PCT_day_change_pre1'] > 1.7)
                 ].sort_values('PCT_day_change_pre1', ascending=False).head(2)
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'buy-breakout', height=200)
+        rb.render(st, filtered_df, 'DOJI : buy-breakout', height=200)
     with col2:
         filtered_df = rb.getdf('morning-volume-breakout-buy')
         try:
             filtered_df = filtered_df[
                 (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
-                (abs(filtered_df['PCT_day_change']) < abs(filtered_df['PCT_day_change_pre1'])) &
+                (abs(filtered_df['PCT_day_change']) < 2) &
+                (
+                    ((abs(filtered_df['PCT_day_change']) + 3.5) < abs(filtered_df['PCT_day_change_pre1'])) |
+                    (abs(filtered_df['PCT_day_change']) < 1.7)
+                ) &
+                ((abs(filtered_df['PCT_day_change']) + 1.3) < abs(filtered_df['PCT_day_change_pre1'])) &
                 (filtered_df['PCT_day_change_pre2'] < 1) &
-                (filtered_df['PCT_day_change_pre1'] > 1.7)
+                (filtered_df['PCT_day_change_pre1'] > 2)
                 ].sort_values('PCT_day_change_pre1', ascending=False).head(2)
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'morning-volume-breakout-sell', height=200)
+        rb.render(st, filtered_df, 'DOJI : morning-volume-breakout-buy', height=200)
     with col3:
         filtered_df = rb.getdf('sell-breakout')
         try:
             filtered_df = filtered_df[
                 (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
-                (abs(filtered_df['PCT_day_change']) < abs(filtered_df['PCT_day_change_pre1'])) &
+                (abs(filtered_df['PCT_day_change']) < 2) &
+                (
+                    ((abs(filtered_df['PCT_day_change']) + 3.5) < abs(filtered_df['PCT_day_change_pre1'])) |
+                    (abs(filtered_df['PCT_day_change']) < 1.7)
+                ) &
+                ((abs(filtered_df['PCT_day_change']) + 1.3) < abs(filtered_df['PCT_day_change_pre1'])) &
                 (filtered_df['PCT_day_change_pre2'] > -1) &
                 (filtered_df['PCT_day_change_pre1'] < -1.7)
                 ].sort_values('PCT_day_change_pre1', ascending=True).head(2)
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'sell-breakout', height=200)
+        rb.render(st, filtered_df, 'DOJI : sell-breakout', height=200)
     with col4:
         filtered_df = rb.getdf('morning-volume-breakout-sell')
         try:
             filtered_df = filtered_df[
                 (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
-                (abs(filtered_df['PCT_day_change']) < abs(filtered_df['PCT_day_change_pre1'])) &
+                (abs(filtered_df['PCT_day_change']) < 2) &
+                (
+                    ((abs(filtered_df['PCT_day_change']) + 3.5) < abs(filtered_df['PCT_day_change_pre1'])) |
+                    (abs(filtered_df['PCT_day_change']) < 1.7)
+                ) &
+                ((abs(filtered_df['PCT_day_change']) + 1.3) < abs(filtered_df['PCT_day_change_pre1'])) &
                 (filtered_df['PCT_day_change_pre2'] > -1) &
-                (filtered_df['PCT_day_change_pre1'] < -1.7)
+                (filtered_df['PCT_day_change_pre1'] < -2)
                 ].sort_values('PCT_day_change_pre1', ascending=True).head(2)
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'morning-volume-breakout-sell', height=200)
+        rb.render(st, filtered_df, 'DOJI : morning-volume-breakout-sell', height=200)
 
+    st.text('DOJI REVERSAL : MAY REVERSE based on news or first 5-15 minute candle very High or very Low')
     col1, col2, col3, col4 = st.columns(4)
     with col1:
         filtered_df = rb.getdf('buy-breakout')
         try:
             filtered_df = filtered_df[
                 (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
-                (abs(filtered_df['PCT_day_change']) < abs(filtered_df['PCT_day_change_pre1'])) &
+                (abs(filtered_df['PCT_day_change']) < 2) &
+                (
+                    ((abs(filtered_df['PCT_day_change']) + 3.5) < abs(filtered_df['PCT_day_change_pre1'])) |
+                    (abs(filtered_df['PCT_day_change']) < 1.7)
+                ) &
+                ((abs(filtered_df['PCT_day_change']) + 1.3) < abs(filtered_df['PCT_day_change_pre1'])) &
                 (filtered_df['PCT_day_change_pre2'] > -1) &
                 (filtered_df['PCT_day_change_pre1'] < -1.7)
                 ].sort_values('PCT_day_change_pre1', ascending=True).head(2)
@@ -450,9 +482,14 @@ def main():
         try:
             filtered_df = filtered_df[
                 (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
-                (abs(filtered_df['PCT_day_change']) < abs(filtered_df['PCT_day_change_pre1'])) &
+                (abs(filtered_df['PCT_day_change']) < 2) &
+                (
+                    ((abs(filtered_df['PCT_day_change']) + 3.5) < abs(filtered_df['PCT_day_change_pre1'])) |
+                    (abs(filtered_df['PCT_day_change']) < 1.7)
+                ) &
+                ((abs(filtered_df['PCT_day_change']) + 1.3) < abs(filtered_df['PCT_day_change_pre1'])) &
                 (filtered_df['PCT_day_change_pre2'] > -1) &
-                (filtered_df['PCT_day_change_pre1'] < -1.7)
+                (filtered_df['PCT_day_change_pre1'] < -2.5)
                 ].sort_values('PCT_day_change_pre1', ascending=True).head(2)
         except KeyError as e:
             print("")
@@ -462,7 +499,12 @@ def main():
         try:
             filtered_df = filtered_df[
                 (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
-                (abs(filtered_df['PCT_day_change']) < abs(filtered_df['PCT_day_change_pre1'])) &
+                (abs(filtered_df['PCT_day_change']) < 2) &
+                (
+                    ((abs(filtered_df['PCT_day_change']) + 3.5) < abs(filtered_df['PCT_day_change_pre1'])) |
+                    (abs(filtered_df['PCT_day_change']) < 1.7)
+                ) &
+                ((abs(filtered_df['PCT_day_change']) + 1.3) < abs(filtered_df['PCT_day_change_pre1'])) &
                 (filtered_df['PCT_day_change_pre2'] < 1) &
                 (filtered_df['PCT_day_change_pre1'] > 1.7)
                 ].sort_values('PCT_day_change_pre1', ascending=False).head(2)
@@ -474,9 +516,14 @@ def main():
         try:
             filtered_df = filtered_df[
                 (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
-                (abs(filtered_df['PCT_day_change']) < abs(filtered_df['PCT_day_change_pre1'])) &
+                (abs(filtered_df['PCT_day_change']) < 2) &
+                (
+                    ((abs(filtered_df['PCT_day_change']) + 3.5) < abs(filtered_df['PCT_day_change_pre1'])) |
+                    (abs(filtered_df['PCT_day_change']) < 1.7)
+                ) &
+                ((abs(filtered_df['PCT_day_change']) + 1.3) < abs(filtered_df['PCT_day_change_pre1'])) &
                 (filtered_df['PCT_day_change_pre2'] < 1) &
-                (filtered_df['PCT_day_change_pre1'] > 1.7)
+                (filtered_df['PCT_day_change_pre1'] > 2.5)
                 ].sort_values('PCT_day_change_pre1', ascending=False).head(2)
         except KeyError as e:
             print("")

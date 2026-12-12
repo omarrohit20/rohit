@@ -312,6 +312,7 @@ def main():
         filtered_df = df
         try:
             filtered_df = df[
+                (df['highTail'] < 2) &
                 (df['PCT_day_change'] <= -0.5)
                 ]
         except KeyError as e:
@@ -322,6 +323,7 @@ def main():
         filtered_df = df
         try:
             filtered_df = df[
+                (df['highTail'] < 2) &
                 (df['PCT_day_change'] > -0.5)
                 ]
         except KeyError as e:
@@ -332,6 +334,7 @@ def main():
         filtered_df = df
         try:
             filtered_df = df[
+                (df['lowTail'] < 2) &
                 (df['PCT_day_change'] >= 0.5)
                 ]
         except KeyError as e:
@@ -342,6 +345,7 @@ def main():
         filtered_df = df
         try:
             filtered_df = df[
+                (df['lowTail'] < 2) &
                 (df['PCT_day_change'] < 0.5)
                 ]
         except KeyError as e:
@@ -353,11 +357,14 @@ def main():
         df = rb._filter_scan_news(rb.getdf('morning-volume-breakout-buy'), 'Bullish')
         filtered_df = df
         try:
+            bullish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bullish', 'High')
             bullish = rb.news_sentiment_scrips('Bullish')
             bearish = rb.news_sentiment_scrips('Bearish')
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
                 (keys.isin(bullish) | keys.isin(bearish)) &
+                (keys.isin(bullish_high_scan_news) | (df['forecast_day_PCT10_change'] <= 9) | (df['monthHighChange'] < 0) | (df['monthLowChange'] < 10)) &
+                (df['highTail'] < 2) &
                 (df['PCT_day_change_pre1'] <= 2.5) &
                 (df['PCT_day_change_pre2'] <= 2) &
                 (df['PCT_day_change'] >= -2.5)
@@ -370,6 +377,7 @@ def main():
         filtered_df = df
         try:
             filtered_df = df[
+                (df['highTail'] < 2) &
                 (df['PCT_day_change'] <= -0.5)
                 ]
         except KeyError as e:
@@ -380,6 +388,7 @@ def main():
         filtered_df = df
         try:
             filtered_df = df[
+                (df['highTail'] < 2) &
                 (df['PCT_day_change'] > -0.5)
                 ]
         except KeyError as e:
@@ -389,11 +398,14 @@ def main():
         df = rb._filter_scan_news(rb.getdf('morning-volume-breakout-sell'), 'Bearish')
         filtered_df = df
         try:
+            bearish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bearish', 'High')
             bullish = rb.news_sentiment_scrips('Bullish')
             bearish = rb.news_sentiment_scrips('Bearish')
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
                 (keys.isin(bullish) | keys.isin(bearish)) &
+                (keys.isin(bearish_high_scan_news) | (df['forecast_day_PCT10_change'] >= -9) | (df['monthHighChange'] > 0) | (df['monthLowChange'] > 10)) &
+                (df['lowTail'] < 2) &
                 (df['PCT_day_change_pre1'] >= -2.5) &
                 (df['PCT_day_change_pre2'] >= -2) &
                 (df['PCT_day_change'] >= 0.5)
@@ -406,6 +418,7 @@ def main():
         filtered_df = df
         try:
             filtered_df = df[
+                (df['lowTail'] < 2) &
                 (df['PCT_day_change'] >= 0.5)
                 ]
         except KeyError as e:
@@ -416,6 +429,7 @@ def main():
         filtered_df = df
         try:
             filtered_df = df[
+                (df['lowTail'] < 2) &
                 (df['PCT_day_change'] < 0.5)
                 ]
         except KeyError as e:
@@ -1649,7 +1663,7 @@ def main():
             print("")
         rb.render(st, filtered_df, 'Sell Check Morning Up Breakdown 02s', height=200, color='LG')
 
-    
+    st.text('Ignore Buy high conviction Bearish or today yellow news Bearish, Ignore sell high conviction Bullish or today yellow news Bullish')
     col1, col2, col3, col4 = st.columns(4)
     with col1:
         df = rb.getdf('breakout-morning-buy-01')

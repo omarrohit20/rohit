@@ -77,6 +77,7 @@ def main():
                     (
                         ((df['forecast_day_PCT10_change'] < 0)) &
                         keys.isin(bullish) &
+                        ((df['PCT_day_change_pre1'] < -0.5) | (df['PCT_day_change_pre2'] < -0.5)) &
                         (df['PCT_day_change'] < 3.0) &
                         (df['PCT_day_change'] > 1.9)
                     )
@@ -101,6 +102,7 @@ def main():
                     (
                         ((df['forecast_day_PCT10_change'] < 0) & (df['forecast_day_PCT7_change'] < 0) & (df['forecast_day_PCT5_change'] < 0)) &
                         keys.isin(bullish) &
+                        (df['PCT_day_change_pre2'] < 1.5) &
                         ((df['PCT_day_change'] < -2.3) | (df['PCT_day_change_pre1'] < -2.3)) &
                         (df['PCT_day_change'] < -1.1)
                     )
@@ -144,6 +146,7 @@ def main():
                     (
                         ((df['forecast_day_PCT10_change'] > 0)) &
                         keys.isin(bearish) &
+                        ((df['PCT_day_change_pre1'] > 0.5) | (df['PCT_day_change_pre2'] > 0.5)) &
                         (df['PCT_day_change'] > -3) &
                         (df['PCT_day_change'] < -1.9)
                     )
@@ -168,6 +171,7 @@ def main():
                     (
                         ((df['forecast_day_PCT10_change'] > 0) & (df['forecast_day_PCT7_change'] > 0) & (df['forecast_day_PCT5_change'] > 0)) &
                         keys.isin(bearish) &
+                        (df['PCT_day_change_pre2'] > -1.5) &
                         ((df['PCT_day_change'] > 2.5) | (df['PCT_day_change_pre1'] > 2.5)) &
                         (df['PCT_day_change'] > 1.1)
                     )
@@ -541,13 +545,10 @@ def main():
                 keys.isin(allowed) &
                 ((df['PCT_day_change_pre1'] < -2) | (df['PCT_day_change_pre2'] > 0)) &
                 (df['forecast_day_PCT10_change'] > 1) &
+                (df['forecast_day_PCT10_change'] < 10) &
                 (df['forecast_day_PCT7_change'] < 10) &
                 (df['forecast_day_PCT5_change'] < 10) &
-                (~df['systemtime'].str.contains('10:15', case=False, regex=True, na=False)) &
-                (~df['systemtime'].str.contains('10:2', case=False, regex=True, na=False)) &
-                (~df['systemtime'].str.contains('10:3', case=False, regex=True, na=False)) &
-                (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
-                (~df['systemtime'].str.contains('10:5', case=False, regex=True, na=False)) &
+                (~df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('11:', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('09:1', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) &
@@ -575,17 +576,15 @@ def main():
         try:
             filtered_df = df[
                 (df['forecast_day_PCT10_change'] > 1) &
+                (df['forecast_day_PCT10_change'] < 10) &
                 (df['forecast_day_PCT7_change'] < 10) &
                 (df['forecast_day_PCT5_change'] < 10) &
                 (df['PCT_day_change'] > -1) &
                 (df['PCT_day_change'] < 1.5) &
                 (df['PCT_day_change_pre1'] < 2) &
                 ((df['PCT_day_change_pre1'] > 1) | (df['PCT_day_change_pre2'] > 0)) &
-                (~df['systemtime'].str.contains('10:15', case=False, regex=True, na=False)) &
-                (~df['systemtime'].str.contains('10:2', case=False, regex=True, na=False)) &
-                (~df['systemtime'].str.contains('10:3', case=False, regex=True, na=False)) &
-                (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
-                (~df['systemtime'].str.contains('10:5', case=False, regex=True, na=False)) &
+                (~df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                (~df['systemtime'].str.contains('11:', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('11:', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('09:3', case=False, regex=True, na=False))
@@ -615,13 +614,10 @@ def main():
                 keys.isin(allowed) &
                 ((df['PCT_day_change_pre1'] > 2) | (df['PCT_day_change_pre2'] < 0)) &
                 (df['forecast_day_PCT10_change'] < -1) &
+                (df['forecast_day_PCT10_change'] > -10) &
                 (df['forecast_day_PCT7_change'] > -10) &
                 (df['forecast_day_PCT5_change'] > -10) &
-                (~df['systemtime'].str.contains('10:15', case=False, regex=True, na=False)) &
-                (~df['systemtime'].str.contains('10:2', case=False, regex=True, na=False)) &
-                (~df['systemtime'].str.contains('10:3', case=False, regex=True, na=False)) &
-                (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
-                (~df['systemtime'].str.contains('10:5', case=False, regex=True, na=False)) &
+                (~df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('11:', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('09:1', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) &
@@ -649,17 +645,14 @@ def main():
         try:
             filtered_df = df[
                 (df['forecast_day_PCT10_change'] < -1) &
+                (df['forecast_day_PCT10_change'] > -10) &
                 (df['forecast_day_PCT7_change'] > -10) &
                 (df['forecast_day_PCT5_change'] > -10) &
                 (df['PCT_day_change'] > -1.5) &
                 (df['PCT_day_change'] < 1) &
                 (df['PCT_day_change_pre1'] > -2) &
                 ((df['PCT_day_change_pre1'] < -1) | (df['PCT_day_change_pre2'] < 0)) &
-                (~df['systemtime'].str.contains('10:15', case=False, regex=True, na=False)) &
-                (~df['systemtime'].str.contains('10:2', case=False, regex=True, na=False)) &
-                (~df['systemtime'].str.contains('10:3', case=False, regex=True, na=False)) &
-                (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
-                (~df['systemtime'].str.contains('10:5', case=False, regex=True, na=False)) &
+                (~df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('11:', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('09:3', case=False, regex=True, na=False))
@@ -694,13 +687,8 @@ def main():
                     (df['PCT_day_change'] < 3) &
                     (df['PCT_day_change_pre1'] > -2) &
                     (df['PCT_day_change_pre1'] < -0.3) &
+                    (~df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
                     (~df['systemtime'].str.contains('11:', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:05', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:1', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:2', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:3', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:5', case=False, regex=True, na=False)) &
                     (~df['systemtime'].str.contains('09:1', case=False, regex=True, na=False)) &
                     (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) &
                     (~df['systemtime'].str.contains('09:3', case=False, regex=True, na=False)) &
@@ -733,12 +721,7 @@ def main():
                     (df['PCT_day_change_pre1'] > -2) &
                     (df['PCT_day_change_pre1'] < -0.3) &
                     #((df['PCT_day_change_pre1'] > 0) | (df['PCT_day_change_pre2'] > 0)) &
-                    (~df['systemtime'].str.contains('10:05', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:1', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:2', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:3', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:5', case=False, regex=True, na=False)) &
+                    (~df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
                     (~df['systemtime'].str.contains('11:', case=False, regex=True, na=False)) &
                     (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) &
                     (~df['systemtime'].str.contains('09:3', case=False, regex=True, na=False))
@@ -771,12 +754,7 @@ def main():
                     (df['PCT_day_change'] > -3) &
                     (df['PCT_day_change_pre1'] < 2) &
                     (df['PCT_day_change_pre1'] > 0.3) &
-                    (~df['systemtime'].str.contains('10:05', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:1', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:2', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:3', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:5', case=False, regex=True, na=False)) &
+                    (~df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
                     (~df['systemtime'].str.contains('11:', case=False, regex=True, na=False)) &
                     (~df['systemtime'].str.contains('09:1', case=False, regex=True, na=False)) &
                     (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) &
@@ -810,12 +788,7 @@ def main():
                     (df['PCT_day_change_pre1'] < 2) &
                     (df['PCT_day_change_pre1'] > 0.3) &
                     #((df['PCT_day_change_pre1'] < 0) | (df['PCT_day_change_pre2'] < 0)) &
-                    (~df['systemtime'].str.contains('10:05', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:1', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:2', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:3', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
-                    (~df['systemtime'].str.contains('10:5', case=False, regex=True, na=False)) &
+                    (~df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
                     (~df['systemtime'].str.contains('11:', case=False, regex=True, na=False)) &
                     (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) &
                     (~df['systemtime'].str.contains('09:3', case=False, regex=True, na=False))
@@ -1393,6 +1366,7 @@ def main():
                 ((df['forecast_day_PCT10_change'] > 2) | ((df['forecast_day_PCT10_change'] < -6) & (df['forecast_day_PCT5_change'] < 0))) &
                 (~df['systemtime'].str.contains('09:1', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) &
+                (df['systemtime'].str.contains('09:', case=False, regex=True, na=False)) &
                 ((df['PCT_day_change'] < 2) | (df['week2LowChange'] < 7)) &
                 (df['PCT_day_change'] > -1.5) &
                 (df['PCT_day_change_pre1'] > -1) &
@@ -1414,6 +1388,7 @@ def main():
             filtered_df = df[
                 (~df['systemtime'].str.contains('09:1', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) &
+                (df['systemtime'].str.contains('09:', case=False, regex=True, na=False)) &
                 ((df['forecast_day_PCT10_change'] > 2) | ((df['forecast_day_PCT10_change'] < -6) & (df['forecast_day_PCT5_change'] < 0))) &
                 ((df['PCT_day_change'] < 2) | (df['week2LowChange'] < 7)) &
                 (df['PCT_day_change'] > -1.5) &
@@ -1460,6 +1435,7 @@ def main():
                 ((df['forecast_day_PCT10_change'] < -2) | ((df['forecast_day_PCT10_change'] > 6) & (df['forecast_day_PCT5_change'] > 0))) &
                 (~df['systemtime'].str.contains('09:1', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) &
+                (df['systemtime'].str.contains('09:', case=False, regex=True, na=False)) &
                 ((df['PCT_day_change'] > -2) | (df['week2HighChange'] > -7)) &
                 (df['PCT_day_change'] < 1.5) &
                 (df['PCT_day_change_pre1'] < 1) &
@@ -1482,6 +1458,7 @@ def main():
             filtered_df = df[
                 (~df['systemtime'].str.contains('09:1', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) &
+                (df['systemtime'].str.contains('09:', case=False, regex=True, na=False)) &
                 ((df['forecast_day_PCT10_change'] < -2) | ((df['forecast_day_PCT10_change'] > 6) & (df['forecast_day_PCT5_change'] > 0))) &
                 ((df['PCT_day_change'] > -2) | (df['week2HighChange'] > -7)) &
                 (df['PCT_day_change'] < 1.5) &

@@ -766,6 +766,8 @@ def get_scrips_by_index(index_name):
 SCRIP_INDEX_CHOICES = ("All", "futures", "nifty500", "cash")
 _SCRIP_INDEX_KEY = "scrip_index_filter"
 _EXCLUDED_INDUSTRIES_KEY = "excluded_industries_filter"
+# Free text of scrips (comma/space separated); each scrip's industry is excluded too.
+_EXCLUDED_INDUSTRY_SCRIPS_KEY = "excluded_industry_scrips_filter"
 _DCH_BAND_KEY = "pct_day_change_keep_bands"
 DCH_BAND_CHOICES = (
     "Between -1 and 1",
@@ -851,11 +853,15 @@ def persist_sidebar_prefs():
     mcap = st.session_state.get(_EXCLUDE_MCAP_KEY) or []
     if not isinstance(mcap, (list, tuple)):
         mcap = [mcap]
+    industry_scrips = ", ".join(
+        _parse_scrip_list(st.session_state.get(_EXCLUDED_INDUSTRY_SCRIPS_KEY))
+    )
     doc = {
         "_id": _SIDEBAR_PREFS_ID,
         "news_sentiment": sentiment,
         "scrip_index": scrip_index,
         "excluded_industries": [str(x) for x in excluded if x is not None and str(x).strip()],
+        "excluded_industry_scrips": industry_scrips,
         "dch_bands": [str(x) for x in dch if x in DATA_FILTER_CHOICES],
         "exclude_mcap": [str(x) for x in mcap if x in EXCLUDE_MCAP_CHOICES],
         "updated_at": ts,
@@ -897,6 +903,9 @@ def apply_sidebar_prefs_from_db():
             for x in industries
             if x is not None and str(x).strip() and (not valid_industries or str(x) in valid_industries)
         ]
+    industry_scrips = doc.get("excluded_industry_scrips")
+    if isinstance(industry_scrips, str):
+        st.session_state[_EXCLUDED_INDUSTRY_SCRIPS_KEY] = industry_scrips
     dch = doc.get("dch_bands") or []
     if isinstance(dch, (list, tuple)):
         st.session_state[_DCH_BAND_KEY] = [str(x) for x in dch if x in DATA_FILTER_CHOICES]
@@ -936,7 +945,43 @@ def _industry_key(value):
     return str(value).strip().casefold()
 
 
-def current_excluded_industries():
+def _parse_scrip_list(text):
+    """'tcs, infy  RELIANCE;hdfcbank' -> ['TCS', 'INFY', 'RELIANCE', 'HDFCBANK'] (deduped, ordered)."""
+    out = []
+    for tok in re.split(r"[\s,;]+", str(text or "")):
+        tok = tok.strip().upper()
+        if tok and tok not in out:
+            out.append(tok)
+    return out
+
+
+@st.cache_data(ttl=300)
+def _industries_for_scrips(scrips):
+    """{SCRIP: industry} from Nsedata.scrip for the given scrips (missing/blank omitted)."""
+    wanted = [s for s in (scrips or ()) if s]
+    if not wanted:
+        return {}
+    try:
+        out = {}
+        for d in dbnse.scrip.find({"scrip": {"$in": wanted}}, {"_id": 0, "scrip": 1, "industry": 1}):
+            scrip = str(d.get("scrip") or "").strip().upper()
+            ind = str(d.get("industry") or "").strip()
+            if scrip and ind:
+                out[scrip] = ind
+        return out
+    except Exception:
+        return {}
+
+
+def current_excluded_industry_scrips():
+    """Scrips typed in the 'Exclude industries of scrips' box."""
+    try:
+        return _parse_scrip_list(st.session_state.get(_EXCLUDED_INDUSTRY_SCRIPS_KEY))
+    except Exception:
+        return []
+
+
+def _picked_excluded_industries():
     try:
         picked = st.session_state.get(_EXCLUDED_INDUSTRIES_KEY) or []
     except Exception:
@@ -944,6 +989,13 @@ def current_excluded_industries():
     if not isinstance(picked, (list, tuple)):
         picked = [picked]
     return frozenset(_industry_key(v) for v in picked if _industry_key(v))
+
+
+def current_excluded_industries():
+    """Picked industries plus the industries of scrips typed in the scrip box."""
+    by_scrip = _industries_for_scrips(tuple(current_excluded_industry_scrips()))
+    from_scrips = {_industry_key(v) for v in by_scrip.values() if _industry_key(v)}
+    return _picked_excluded_industries() | frozenset(from_scrips)
 
 
 # Chartlink rows often use short sector labels; Nsedata.scrip uses full names.
@@ -1536,10 +1588,28 @@ def render_scrip_index_sidebar():
             on_change=persist_sidebar_prefs,
             help="Hide rows by Nsedata industry and by scrip (matches Chartlink labels like I.T → Information Technology).",
         )
-        excluded = current_excluded_industries()
+        excluded = _picked_excluded_industries()
         if excluded:
             n = len(excluded)
             st.sidebar.caption(f"Excluding {n} industr{'y' if n == 1 else 'ies'}")
+        st.sidebar.text_input(
+            "Exclude industries of scrips",
+            key=_EXCLUDED_INDUSTRY_SCRIPS_KEY,
+            on_change=persist_sidebar_prefs,
+            placeholder="e.g. TCS, HDFCBANK, TATAMOTORS",
+            help="Type one or more scrips (comma or space separated). Each scrip's Nsedata.scrip "
+            "industry is excluded from every table, same as picking it above. Saved in "
+            "Nsedata.reports_sidebar_prefs.",
+        )
+        typed = current_excluded_industry_scrips()
+        if typed:
+            by_scrip = _industries_for_scrips(tuple(typed))
+            found = [f"{s} → {by_scrip[s]}" for s in typed if s in by_scrip]
+            missing = [s for s in typed if s not in by_scrip]
+            if found:
+                st.sidebar.caption("Excluding: " + "; ".join(found))
+            if missing:
+                st.sidebar.caption("No industry found: " + ", ".join(missing))
         st.sidebar.multiselect(
             "Data filtering",
             options=list(DATA_FILTER_CHOICES),
