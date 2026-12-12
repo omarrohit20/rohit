@@ -2278,6 +2278,19 @@ def apply_breakout_highlight(row):
         pass
     return styles
 
+# Too many hits in the opening 09:20 / 09:25 slots = broad market move, not a stock signal.
+_BREAKOUT_OPENING_SLOTS = (' 09:20:', ' 09:25:')
+_BREAKOUT_OPENING_MAX = 3
+
+
+def _breakout_colour_enabled(coll_name):
+    """False when the collection has more than 3 records at 09:20 or more than 3 at 09:25."""
+    return all(
+        len(_scrips(coll_name, slot)) <= _BREAKOUT_OPENING_MAX
+        for slot in _BREAKOUT_OPENING_SLOTS
+    )
+
+
 def apply_breakout_highlight_volume(row):
     """Return a Series of styles for a row: preserve existing mlData styles
     but force pink for mlData when systemtime contains '10:' and mlData
@@ -2317,11 +2330,11 @@ def apply_breakout_highlight_volume(row):
         except Exception:
             existing = ''
 
-        if _has_scrip('Breakout-Beey-2', scrip):
+        if _breakout_colour_enabled('Breakout-Beey-2') and _has_scrip('Breakout-Beey-2', scrip):
             styles['scrip'] = 'background-color: #009600'
             return styles
-        
-        if _has_scrip('Breakout-Siill-2', scrip):
+
+        if _breakout_colour_enabled('Breakout-Siill-2') and _has_scrip('Breakout-Siill-2', scrip):
             styles['scrip'] = 'background-color: #e50e1d'
             return styles
 
@@ -2635,7 +2648,11 @@ def render(st, df, name, height=110, color='NA', column_order=column_order_defau
 
     if renderml:
         df_styled = highlight_category_row(df, color=color)
-        if(zshortTerm) and color =='LG':
+        # Check-News light green/pink scrip + pink mlData: every page.
+        if (noColourFilter == False) and (dontapplybreakout != True):
+            df_styled = df_styled.apply(apply_breakout_highlight, axis=1)
+        # Green/red scrip for Breakout-Beey-2 / Breakout-Siill-2 hits: every page.
+        if dontapplybreakout != True:
             df_styled = df_styled.apply(apply_breakout_highlight_volume, axis=1)
         _news_preview.display_dataframe(st, df_styled, height=height, column_order=column_order, column_config=column_conf, use_container_width=True, news_widget_id=news_widget_id)
     elif (df.empty):
@@ -2671,9 +2688,11 @@ def render(st, df, name, height=110, color='NA', column_order=column_order_defau
                 df_styled = df_styled.apply(apply_highlight_column, axis=1)
     
         
-        if(chartlink0 or chartlink1 or chartlink2 or zshortTerm) and (noColourFilter == False) and color =='LG':
+        # Check-News light green/pink scrip + pink mlData: every page.
+        if (noColourFilter == False) and (dontapplybreakout != True):
             df_styled = df_styled.apply(apply_breakout_highlight, axis=1)
-        if(chartlink0 or chartlink1 or applyBreakOut) and (dontapplybreakout != True) and (noColourFilter == False) and color =='LG':
+        # Green/red scrip for Breakout-Beey-2 / Breakout-Siill-2 hits: every page.
+        if dontapplybreakout != True:
             df_styled = df_styled.apply(apply_breakout_highlight_volume, axis=1)
         _news_preview.display_dataframe(st, df_styled, height=height, column_order=column_order, column_config=column_conf, use_container_width=True, news_widget_id=news_widget_id)
 
