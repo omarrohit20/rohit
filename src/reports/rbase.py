@@ -2291,6 +2291,42 @@ def _breakout_colour_enabled(coll_name):
     )
 
 
+# Breakout-Beey-2 / Breakout-Siill-2: when 09:15 + 09:20 + 09:25 records total >= 3,
+# keep only scrips with a strong PCT_day_change (Beey < -2, Siill > 2).
+_BREAKOUT2_OPENING_SLOTS = (' 09:15:', ' 09:20:', ' 09:25:')
+_BREAKOUT2_OPENING_MIN = 3
+_BREAKOUT2_PCT_RULE = {
+    'Breakout-Beey-2': ('$lt', -2.3),
+    'Breakout-Siill-2': ('$gt', 2.3),
+}
+
+
+def breakout2_opening_heavy(coll_name):
+    """True when the 09:15, 09:20 and 09:25 records together number 3 or more."""
+    return sum(_cnt(coll_name, slot) for slot in _BREAKOUT2_OPENING_SLOTS) >= _BREAKOUT2_OPENING_MIN
+
+
+def breakout2_extra(coll_name):
+    """Extra Mongo filter for the collection: the PCT_day_change rule when heavy, else {}."""
+    rule = _BREAKOUT2_PCT_RULE.get(coll_name)
+    if rule and breakout2_opening_heavy(coll_name):
+        op, val = rule
+        return {'PCT_day_change': {op: val}}
+    return {}
+
+
+def breakout2_filter_df(coll_name, df):
+    """Apply the same rule to a DataFrame of that collection."""
+    rule = _BREAKOUT2_PCT_RULE.get(coll_name)
+    if df is None or not rule or not breakout2_opening_heavy(coll_name):
+        return df
+    if 'PCT_day_change' not in df.columns:
+        return df.iloc[0:0]
+    op, val = rule
+    pct = pd.to_numeric(df['PCT_day_change'], errors='coerce')
+    return df[pct < val] if op == '$lt' else df[pct > val]
+
+
 def apply_breakout_highlight_volume(row):
     """Return a Series of styles for a row: preserve existing mlData styles
     but force pink for mlData when systemtime contains '10:' and mlData
@@ -2330,11 +2366,21 @@ def apply_breakout_highlight_volume(row):
         except Exception:
             existing = ''
 
-        if _breakout_colour_enabled('Breakout-Beey-2') and _has_scrip('Breakout-Beey-2', scrip):
+        # Green skipped when year5HighChange > 0; red skipped when year5LowChange < 0
+        # (values from the Breakout-Beey-2 / Breakout-Siill-2 record).
+        # When 09:15+09:20+09:25 records total >= 3, only PCT_day_change < -2.3 (Beey)
+        # / > 2.3 (Siill) are coloured.
+        if _has_scrip(
+            'Breakout-Beey-2', scrip,
+            extra={'year5HighChange': {'$not': {'$gt': 0}}, **breakout2_extra('Breakout-Beey-2')}
+        ):
             styles['scrip'] = 'background-color: #009600'
             return styles
 
-        if _breakout_colour_enabled('Breakout-Siill-2') and _has_scrip('Breakout-Siill-2', scrip):
+        if _has_scrip(
+            'Breakout-Siill-2', scrip,
+            extra={'year5LowChange': {'$not': {'$lt': 0}}, **breakout2_extra('Breakout-Siill-2')}
+        ):
             styles['scrip'] = 'background-color: #e50e1d'
             return styles
 

@@ -1936,6 +1936,76 @@ def main():
 
     
     st.divider()
+    
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+            df = rb.getdf('buy-morning-volume-breakout(Check-News)')
+            filtered_df = df
+            try:
+                bullish = rb.news_sentiment_scrips('Bullish')
+                keys = df['scrip'].astype(str).str.strip().str.upper()
+                filtered_df = df[
+                    # (keys.isin(bullish)) &
+                    # (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
+                    (~df['systemtime'].str.contains('12:', case=False, regex=True, na=False))
+                ]
+            except KeyError as e:
+                print("")
+            # Skip records when more than 3 hits at 09:20 or at 09:25.
+            if not rb._breakout_colour_enabled('buy-morning-volume-breakout(Check-News)'):
+                filtered_df = df.iloc[0:0]
+            rb.render(st, filtered_df, 'buy-morning-volume-breakout(Check-News)', height=150)   
+    with col2:
+        df = rb.getdf('Breakout-Beey-2')
+        filtered_df = df
+        try:
+            bullish = rb.news_sentiment_scrips('Bullish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                # (keys.isin(bullish)) &
+                # (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
+                (~df['systemtime'].str.contains('12:', case=False, regex=True, na=False))
+            ]
+        except KeyError as e:
+            print("")
+        # 09:15+09:20+09:25 records >= 3: keep only PCT_day_change < -2.3.
+        filtered_df = rb.breakout2_filter_df('Breakout-Beey-2', filtered_df)
+        rb.render(st, filtered_df, 'Breakout-Beey-2', height=150)
+    with col3:
+            df = rb.getdf('sell-morning-volume-breakout(Check-News)')
+            filtered_df = df
+            try:
+                bearish = rb.news_sentiment_scrips('Bearish')
+                keys = df['scrip'].astype(str).str.strip().str.upper()
+                filtered_df = df[
+                    # (keys.isin(bearish)) &
+                    # (df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
+                    (~df['systemtime'].str.contains('12:', case=False, regex=True, na=False))
+                ]
+            except KeyError as e:
+                print("")
+            # Skip records when more than 3 hits at 09:20 or at 09:25.
+            if not rb._breakout_colour_enabled('sell-morning-volume-breakout(Check-News)'):
+                filtered_df = df.iloc[0:0]
+            rb.render(st, filtered_df, 'sell-morning-volume-breakout(Check-News)', height=150)
+    with col4:
+        df = rb.getdf('Breakout-Siill-2')
+        filtered_df = df
+        try:
+            bearish = rb.news_sentiment_scrips('Bearish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                # (keys.isin(bearish)) &
+                # (df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
+                (~df['systemtime'].str.contains('12:', case=False, regex=True, na=False))
+            ]
+        except KeyError as e:
+            print("")
+        # 09:15+09:20+09:25 records >= 3: keep only PCT_day_change > 2.3.
+        filtered_df = rb.breakout2_filter_df('Breakout-Siill-2', filtered_df)
+        rb.render(st, filtered_df, 'Breakout-Siill-2', height=150)
+    
+
     st.divider()
 
     col10, col1, col30, col3= st.columns(4)
