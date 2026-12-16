@@ -23,7 +23,11 @@ def main():
         df = rb.getdf('supertrend-morning-buy')
         filtered_df = df
         try:
+            bullish = rb.news_sentiment_scrips('Bullish')
+            bearish = rb.news_sentiment_scrips('Bearish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                (keys.isin(bullish) | keys.isin(bearish)) &
                 (abs(df['week2LowChange']) > 1) &
                 (~df['systemtime'].str.contains('09:', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('10:0', case=False, regex=True, na=False)) &
@@ -60,7 +64,11 @@ def main():
         df = rb.getdf('09_30:checkChartBuy/Sell-morningDown(LastDaybeforeGT0-OR-MidacpCrossedMorningHigh)')
         filtered_df = df
         try:
+            bullish = rb.news_sentiment_scrips('Bullish')
+            bearish = rb.news_sentiment_scrips('Bearish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                (keys.isin(bullish) | keys.isin(bearish)) &
                 (df['forecast_day_PCT10_change'] < 10) &
                 (
                         (((df['PCT_day_change'] < 2) | (df['PCT_day_change_pre1'] < 2)) &
@@ -123,8 +131,12 @@ def main():
         df = rb.getdf('crossed-day-high')
         filtered_df = df
         try:
+            bullish = rb.news_sentiment_scrips('Bullish')
+            bearish = rb.news_sentiment_scrips('Bearish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
                 (
+                        (keys.isin(bullish) | keys.isin(bearish)) &
                         (df['yearLowChange'] > 10) &
                         (~df['systemtime'].str.contains('09:', case=False, regex=True, na=False)) &
                         # (~df['systemtime'].str.contains('11:', case=False, regex=True, na=False)) &
@@ -137,6 +149,7 @@ def main():
                 )
                 |
                 (
+                        (keys.isin(bullish) | keys.isin(bearish)) &
                         (df['yearLowChange'] > 10) &
                         (abs(df['week2LowChange']) > 1) &
                         (~df['systemtime'].str.contains('09:', case=False, regex=True, na=False)) &
@@ -177,7 +190,11 @@ def main():
         df = rb.getdf('supertrend-morning-sell')
         filtered_df = df
         try:
+            bullish = rb.news_sentiment_scrips('Bullish')
+            bearish = rb.news_sentiment_scrips('Bearish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                (keys.isin(bullish) | keys.isin(bearish)) &
                 (abs(df['week2HighChange']) > 1) &
                 (~df['systemtime'].str.contains('09:', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('10:0', case=False, regex=True, na=False)) &
@@ -214,7 +231,11 @@ def main():
         df = rb.getdf('09_30:checkChartSell/Buy-morningup(LastDaybeforeLT0-OR-MidacpCrossedMorningLow)')
         filtered_df = df
         try:
+            bullish = rb.news_sentiment_scrips('Bullish')
+            bearish = rb.news_sentiment_scrips('Bearish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                (keys.isin(bullish) | keys.isin(bearish)) &
                 (df['forecast_day_PCT10_change'] > -10) &
                 (
                         (~(df['systemtime'].str.contains('9:', case=False, regex=True, na=False)) &
@@ -278,8 +299,12 @@ def main():
         df = rb.getdf('crossed-day-low')
         filtered_df = df
         try:
+            bullish = rb.news_sentiment_scrips('Bullish')
+            bearish = rb.news_sentiment_scrips('Bearish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
                 (
+                        (keys.isin(bullish) | keys.isin(bearish)) &
                         (~df['systemtime'].str.contains('09:', case=False, regex=True, na=False)) &
                         # (~df['systemtime'].str.contains('11:', case=False, regex=True, na=False)) &
                         (df['PCT_day_change'] > -1) &
@@ -291,6 +316,7 @@ def main():
                 )
                 |
                 (
+                        (keys.isin(bullish) | keys.isin(bearish)) &
                         (abs(df['week2HighChange']) > 1) &
                         (~df['systemtime'].str.contains('09:', case=False, regex=True, na=False)) &
                         (~df['systemtime'].str.contains('10:0', case=False, regex=True, na=False)) &
@@ -333,9 +359,10 @@ def main():
         filtered_df = df
         try:
             filtered_df = df[
-                (~df['systemtime'].str.contains('09:2', case=False, na=False)) &
-                (~df['systemtime_merged'].str.contains('09:2', case=False, na=False)) &
-                (~df['systemtime_merged'].str.contains('09:3', case=False, na=False)) &
+                (
+                    (df['systemtime'].str.contains('09:5', case=False, na=False)) |
+                    (df['systemtime'].str.contains('10:', case=False, na=False))
+                ) &
                 (df['PCT_day_change'] > -2) &
                 (~df['processor'].str.contains('cash-buy-morning-volume')) &
                 (~df['processor'].str.contains('Check-News')) &
@@ -353,9 +380,10 @@ def main():
         filtered_df = df
         try:
             filtered_df = df[
-                (~df['systemtime'].str.contains('09:2', case=False, na=False)) &
-                (~df['systemtime_merged'].str.contains('09:2', case=False, na=False)) &
-                (~df['systemtime_merged'].str.contains('09:3', case=False, na=False)) &
+                (
+                    (df['systemtime'].str.contains('09:5', case=False, na=False)) |
+                    (df['systemtime'].str.contains('10:', case=False, na=False))
+                ) &
                 (df['PCT_day_change'] > -2) &
                 (~df['processor'].str.contains('cash-buy-morning-volume')) &
                 (~df['processor'].str.contains('Check-News')) &
@@ -373,9 +401,10 @@ def main():
         filtered_df = df
         try:
             filtered_df = df[
-                (~df['systemtime'].str.contains('09:2', case=False, na=False)) &
-                (~df['systemtime_merged'].str.contains('09:2', case=False, na=False)) &
-                (~df['systemtime_merged'].str.contains('09:3', case=False, na=False)) &
+                (
+                    (df['systemtime'].str.contains('09:5', case=False, na=False)) |
+                    (df['systemtime'].str.contains('10:', case=False, na=False))
+                ) &
                 (df['PCT_day_change'] < 2) &
                 (~df['processor'].str.contains('cash-sell-morning-volume')) &
                 (~df['processor'].str.contains('Check-News')) &
@@ -393,9 +422,10 @@ def main():
         filtered_df = df
         try:
             filtered_df = df[
-                (~df['systemtime'].str.contains('09:2', case=False, na=False)) &
-                (~df['systemtime_merged'].str.contains('09:2', case=False, na=False)) &
-                (~df['systemtime_merged'].str.contains('09:3', case=False, na=False)) &
+                (
+                    (df['systemtime'].str.contains('09:5', case=False, na=False)) |
+                    (df['systemtime'].str.contains('10:', case=False, na=False))
+                ) &
                 (df['PCT_day_change'] < 2) &
                 (~df['processor'].str.contains('cash-sell-morning-volume')) &
                 (~df['processor'].str.contains('Check-News')) &

@@ -182,7 +182,7 @@ def _scrip_list(data):
 
 
 @st.cache_data(ttl=3600)
-def _fetch_news_docs(cache_ver=5):
+def _fetch_news_docs(cache_ver=6):
     del cache_ver
     try:
         from pymongo import MongoClient
@@ -205,6 +205,7 @@ def _fetch_news_docs(cache_ver=5):
                     "news": 1,
                     "sectoral_news": 1,
                     "analyst_calls": 1,
+                    "discarded_news": 1,
                 },
             )
         )
@@ -215,7 +216,7 @@ def _fetch_news_docs(cache_ver=5):
 
 
 _NEWS_CACHE = {"t": 0.0, "map": {}, "ver": 0}
-_NEWS_CACHE_VER = 5
+_NEWS_CACHE_VER = 6
 _NEWS_TTL = 3600.0
 
 
@@ -228,7 +229,7 @@ def load_news_map():
     ):
         return _NEWS_CACHE["map"]
     out = {}
-    for doc in _fetch_news_docs(cache_ver=5):
+    for doc in _fetch_news_docs(cache_ver=6):
         key = _scrip_key(doc.get("scrip"))
         if key:
             out[key] = _public_doc(doc)
@@ -265,25 +266,8 @@ def is_today_or_yesterday(value, today=None):
 
 def _published_on_date(value):
     """Parse an article published timestamp to a calendar date."""
-    if value is None or value == "":
-        return None
-    d = _to_date(value)
-    if d is not None:
-        return d
-    text = str(value).strip()
-    if not text:
-        return None
-    try:
-        from email.utils import parsedate_to_datetime
-
-        dt = parsedate_to_datetime(text)
-        if dt is not None:
-            if getattr(dt, "tzinfo", None) is not None:
-                dt = dt.astimezone().replace(tzinfo=None)
-            return dt.date()
-    except Exception:
-        pass
-    return None
+    dt = _published_sort_dt(value)  # article's own time, GMT converted to local
+    return dt.date() if dt is not None else None
 
 
 def _published_sort_dt(value):
@@ -294,16 +278,18 @@ def _published_sort_dt(value):
     if isinstance(value, datetime):
         dt = value
     else:
-        ts = pd.to_datetime(value, errors="coerce")
-        if ts is not None and not pd.isna(ts):
-            dt = ts.to_pydatetime()
-        else:
-            try:
-                from email.utils import parsedate_to_datetime
+        # RFC-822 first ("Thu, 10 Dec 2026 00:54:30 GMT"): pandas drops "GMT" and
+        # returns a naive time 5h30 early; parsedate_to_datetime keeps it as UTC.
+        try:
+            from email.utils import parsedate_to_datetime
 
-                dt = parsedate_to_datetime(str(value).strip())
-            except Exception:
-                dt = None
+            dt = parsedate_to_datetime(str(value).strip())
+        except Exception:
+            dt = None
+        if dt is None:
+            ts = pd.to_datetime(value, errors="coerce")
+            if ts is not None and not pd.isna(ts):
+                dt = ts.to_pydatetime()
     if dt is None:
         return None
     if getattr(dt, "tzinfo", None) is not None:
@@ -358,43 +344,98 @@ def _company_news_items(doc):
     return out
 
 
+# News-icon recency is measured from the last traded session's close (15:00 on the
+# date of the first highBuy / lowSell record), not from today's calendar date.
+#   "today"     = published at/after the cutoff
+#   "yesterday" = published in the 24 h before the cutoff
+_TRADE_CUTOFF_HOUR = 15
+_TRADE_CUTOFF_TTL = 300
+_TRADE_CUTOFF_CACHE = {"ts": 0.0, "val": None}
+
+
+def last_trade_cutoff():
+    """datetime of last traded date 15:00 (from Nsedata highBuy, else lowSell); cached 5 min.
+
+    Falls back to today 00:00 (old calendar-day behaviour) when neither has a date.
+    """
+    now = time.time()
+    if _TRADE_CUTOFF_CACHE["val"] is not None and now - _TRADE_CUTOFF_CACHE["ts"] < _TRADE_CUTOFF_TTL:
+        return _TRADE_CUTOFF_CACHE["val"]
+    trade_date = None
+    try:
+        from pymongo import MongoClient
+
+        db = MongoClient("localhost", 27017, serverSelectionTimeoutMS=2000)["Nsedata"]
+        for coll in ("highBuy", "lowSell"):
+            rec = db[coll].find_one({"date": {"$nin": [None, ""]}}, {"date": 1, "_id": 0})
+            trade_date = _to_date((rec or {}).get("date"))
+            if trade_date is not None:
+                break
+    except Exception:
+        trade_date = None
+    if trade_date is not None:
+        cutoff = datetime(trade_date.year, trade_date.month, trade_date.day, _TRADE_CUTOFF_HOUR)
+    else:
+        cutoff = datetime.combine(datetime.now().date(), datetime.min.time())
+    _TRADE_CUTOFF_CACHE.update(ts=now, val=cutoff)
+    return cutoff
+
+
+def _icon_recency(value, cutoff=None):
+    """'today' / 'yesterday' / '' for a published timestamp relative to the trade cutoff."""
+    dt = _published_sort_dt(value)
+    if dt is None:
+        return ""
+    cutoff = cutoff or last_trade_cutoff()
+    if dt >= cutoff:
+        return "today"
+    if dt >= cutoff - timedelta(days=1):
+        return "yesterday"
+    return ""
+
+
 def _company_news_published_dates(doc=None, today=None):
-    cur = today or datetime.now().date()
-    dates = set()
+    """Set of icon recencies ('today'/'yesterday') present in the company news.
+
+    `today` may be a cutoff datetime; default is last_trade_cutoff().
+    """
+    cutoff = today if isinstance(today, datetime) else None
+    found = set()
     for it in _company_news_items(doc):
-        d = _published_on_date(it.get("published"))
-        if d in (cur, cur - timedelta(days=1)):
-            dates.add(d)
-    return dates
+        r = _icon_recency(it.get("published"), cutoff)
+        if r:
+            found.add(r)
+    return found
 
 
 def has_company_news_today(doc=None, today=None):
-    cur = today or datetime.now().date()
-    return cur in _company_news_published_dates(doc, today=today)
+    return "today" in _company_news_published_dates(doc, today=today)
 
 
 def has_company_news_yesterday(doc=None, today=None):
-    cur = today or datetime.now().date()
-    return (cur - timedelta(days=1)) in _company_news_published_dates(doc, today=today)
+    return "yesterday" in _company_news_published_dates(doc, today=today)
 
 
 def has_company_news_today_or_yesterday(doc=None, today=None):
-    """True when any company news headline was published today or yesterday."""
+    """True when any company news headline was published since 24 h before the trade cutoff."""
     return bool(_company_news_published_dates(doc, today=today))
 
 
 def has_recent_analyst_calls(doc=None, today=None, days=2):
-    """True when any analyst call was published today or within the last `days` days."""
+    """True when any analyst call was published after the trade cutoff minus `days` days.
+
+    days=0 means "today" (after the last traded date's 15:00).
+    """
     items = (doc or {}).get("analyst_calls") or []
     if not isinstance(items, list):
         return False
-    cur = today or datetime.now().date()
-    oldest = cur - timedelta(days=days)
+    cutoff = today if isinstance(today, datetime) else last_trade_cutoff()
+    oldest = cutoff - timedelta(days=days)
     for it in items:
         if not isinstance(it, dict):
             continue
-        d = _published_on_date(it.get("published"))
-        if d is not None and oldest <= d <= cur:
+        dt = _published_sort_dt(it.get("published"))
+        if dt is not None and dt >= oldest:
             return True
     return False
 
@@ -466,6 +507,16 @@ def has_news_and_sentiment(doc):
     )
 
 
+def has_discarded_today(doc=None, today=None):
+    """True when a discarded headline (finished move / stock tip) was published after
+    the last traded date's 15:00 cutoff."""
+    cutoff = today if isinstance(today, datetime) else None
+    for it in (doc or {}).get("discarded_news") or []:
+        if isinstance(it, dict) and _icon_recency(it.get("published"), cutoff) == "today":
+            return True
+    return False
+
+
 def should_yellow_highlight(doc=None, today=None):
     """Yellow when company news was published today or yesterday."""
     return has_company_news_today_or_yesterday(doc, today=today)
@@ -487,6 +538,7 @@ def _trim_articles(items, n=10):
                 "published": published,
                 "published_date": _fmt_published(published),
                 "published_recency": _published_recency(published),
+                "reason": it.get("discard_reason") or "",
             }
         )
     return out
@@ -519,6 +571,8 @@ def _public_doc(doc: dict) -> dict:
         "news": news,
         "sectoral_news": sectoral,
         "analyst_calls": analyst,
+        # Finished move / tip headlines (not scored): popup + discarded icon.
+        "discarded_news": _trim_articles(doc.get("discarded_news"), 10),
     }
 
 
@@ -533,11 +587,23 @@ def _icon_strip_page(scrips, news_map, height, sort_button_container=None):
         )
         doc = news_map.get(scrip)
         has_analyst = bool(doc) and has_recent_analyst_calls(doc)
+        news_recency = company_news_recency(doc) if doc else ""
+        analyst_today = bool(doc) and has_recent_analyst_calls(doc, days=0)
+        # Discarded (finished move / tip) after the cutoff: red struck ✗, no background,
+        # unless company news or an analyst call after the cutoff supersedes it.
+        discarded_mark = (
+            bool(doc)
+            and has_discarded_today(doc)
+            and news_recency != "today"
+            and not analyst_today
+        )
+        if discarded_mark:
+            title = f"{esc} · discarded news only (move already happened / stock tip; not scored)"
+            icons.append(f'<div class="nws-ico discarded" data-scrip="{esc}" title="{title}">✗</div>')
+            continue
         if not doc or (not has_news_and_sentiment(doc) and not should_yellow_highlight(doc) and not has_analyst):
             icons.append(f'<div class="nws-ico empty" data-scrip="{esc}"></div>')
             continue
-        news_recency = company_news_recency(doc)
-        analyst_today = bool(doc) and has_recent_analyst_calls(doc, days=0)
         # Purple: company news or analyst call today.
         # Grey: company news yesterday or analyst call in the last 2 days.
         if news_recency == "today" or analyst_today:
@@ -597,6 +663,8 @@ def _icon_strip_page(scrips, news_map, height, sort_button_container=None):
   .nws-ico.recent-grey{{background:{GREY_BG};border-radius:4px;font-weight:700;
     box-shadow:inset 0 0 0 1px #9ca3af;}}
   .nws-ico.recent-grey:hover{{background:#d1d5db;}}
+  .nws-ico.discarded,.nws-ico.discarded:hover{{background:transparent;color:#DC2626;font-weight:700;
+    font-size:13px;text-decoration:line-through;text-decoration-thickness:2px;}}
 </style></head>
 <body>
 <div class="pad"></div>
@@ -670,7 +738,11 @@ def _icon_strip_page(scrips, news_map, height, sort_button_container=None):
           : '')
       + '<strong>News</strong>' + listHtml(d.news, 'No company news', true)
       + '<strong>Sectoral</strong>' + listHtml(d.sectoral_news, 'No sector news', false)
-      + '<strong>Analyst calls</strong>' + listHtml(d.analyst_calls, 'No analyst items', true);
+      + '<strong>Analyst calls</strong>' + listHtml(d.analyst_calls, 'No analyst items', true)
+      + (d.discarded_news && d.discarded_news.length
+          ? '<strong style="color:#f87171">Discarded (move already happened / tip; not scored)</strong>'
+            + listHtml(d.discarded_news, '', true)
+          : '');
   }}
   function place(el) {{
     const frame = window.frameElement;
@@ -979,6 +1051,7 @@ def display_dataframe(
         and (
             has_news_and_sentiment(news_map[s])
             or should_yellow_highlight(news_map[s])
+            or has_discarded_today(news_map[s])
         )
     } if scrips else {}
     if not is_enabled():

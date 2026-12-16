@@ -384,7 +384,7 @@ def main() -> None:
             cleaned = ingest.select_futures_company_news(
                 filtered, args.min_impact, now
             )
-            merged = ingest.merge_stored_and_new_articles(existing, cleaned)
+            merged = ingest.merge_stored_and_new_articles(existing, cleaned, scrip, company)
             merged = ingest.drop_regulatory_unless_high_conviction(merged)
             before_keys = ingest.stored_futures_headline_title_keys(existing)
             new_items = [

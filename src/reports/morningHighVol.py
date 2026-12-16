@@ -144,8 +144,11 @@ def main():
     #         print("")
     #     rb.render(st, df, 'Crossed Day Lows', color='LG', renderf10sell01=True, height=150)
 
-    st.text('Ignore Buy news today in orange(not analyst) false breakout, Ignore sell news today in orange(not analyst) false breakdown')
+    st.text('Ignore Buy news today in orange(not analyst) false breakout in DOWNTREND\Consolidation, Ignore sell news today in orange(not analyst) false breakdown in UPTREND\Consolidation')
     st.text('Ignore Buy Bearish if COUNT > 2 and midcap opened down and touched GT0 by 9:35 or 9:40, Ignore sell Bullish if COUNT > 2 andmidcap opened up and touched Lt0 by 9:35 or 9:40')
+    st.text('First in Buy and then reported in Sell continue SELL its breakdown, First in Sell and then reported in Buy continue BUY its breakout')
+    st.text('Buy reported opened below -0.5 last day close may breakout, Sell reported opened above +0.5 last day close may breakdown')
+        
     col1, col2, col3, col4 = st.columns(4)
     with col1:
         df = rb.getdf('buy-breakout')
@@ -240,7 +243,9 @@ def main():
             print("")
         rb.render(st, filtered_df, 'morning-volume-breakout-sell', color='LG', height=150)
 
-    st.text('Ignore Buy news today in orange(not analyst) false breakout, Ignore sell news today in orange(not analyst) false breakdown')
+    st.text('Ignore Buy news today in orange(not analyst) false breakout in DOWNTREND\Consolidation, Ignore sell news today in orange(not analyst) false breakdown in UPTREND\Consolidation')
+    
+    
     col1, col2, col3, col4 = st.columns(4)
     with col1:
         df = rb.getintersectdf('morning-volume-bs', 'cash-buuy')

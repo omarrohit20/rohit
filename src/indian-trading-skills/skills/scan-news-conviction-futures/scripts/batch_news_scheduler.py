@@ -25,7 +25,6 @@ Skill: scan-news-conviction-futures   Writes: Nsedata.scrip_news only
 from __future__ import annotations
 
 import argparse
-import re
 import sys
 import time
 import traceback
@@ -165,11 +164,10 @@ def _tv_boost_if_eligible(article: dict, scrip: str, meta: dict) -> dict:
 
 
 def title_targets_scrip(title: str, scrip: str, company: str) -> bool:
-    """Ticker must appear UPPERCASE (blocks OIL/IDEA/TRENT in plain English), or
-    the company name must match (strict title rule from the media-TV batch)."""
-    if re.search(rf"(?<![A-Za-z0-9]){re.escape(scrip)}(?![A-Za-z0-9])", title):
-        return True
-    return bool(company) and ingest.media_tv_headline_targets_scrip(title, "", company)
+    """Shared strict rule (ingest.headline_targets_scrip): ticker written as a ticker
+    (blocks OIL/IDEA/ROUTE in plain English) or distinctive company name (no
+    generic "small"/"fintech"/"technologies", no "Axis Capital" for Axis Bank)."""
+    return ingest.headline_targets_scrip(title, scrip, company)
 
 
 def map_pool_to_scrips(
@@ -182,6 +180,9 @@ def map_pool_to_scrips(
         summary = (article.get("summary") or "").strip()
         if not title or ingest.GENERIC_MARKET_NEWS_RE.search(title):
             continue
+        # Move already happened / stock tip / chart page: kept as kind=discarded
+        # (stored in discarded_news, never scored).
+        stale = ingest.is_stale_move_or_tip_headline(title)
         candidates: set[str] = set()
         for sym in nf.detect_stocks(title, summary):
             su = ingest._norm_scrip(sym) or ""
@@ -193,6 +194,10 @@ def map_pool_to_scrips(
         for scrip in candidates:
             meta = universe[scrip]
             if not title_targets_scrip(title, scrip, meta.get("company") or ""):
+                continue
+            if stale:
+                if article.get("kind") in ("news", "analyst"):
+                    by_scrip.setdefault(scrip, []).append(ingest.as_discarded(article))
                 continue
             if ingest._is_multi_stock_roundup(title, summary, scrip):
                 continue
@@ -262,7 +267,7 @@ def process_scrips(
             cleaned = ingest.select_futures_company_news(filtered, args.min_impact, now)
             if not cleaned:
                 continue
-            merged = [dict(a) for a in ingest.merge_stored_and_new_articles(existing, cleaned)]
+            merged = [dict(a) for a in ingest.merge_stored_and_new_articles(existing, cleaned, scrip, company)]
             _relabel_all(merged)  # stored keyword labels -> FinBERT
             merged = ingest.drop_regulatory_unless_high_conviction(merged)
             before_keys = ingest.stored_futures_headline_title_keys(existing)
@@ -275,8 +280,11 @@ def process_scrips(
             sentiment, conviction = ingest.conviction_from_articles(merged)
             stored_conv = (existing or {}).get("conviction")
 
+            new_discarded = [a for a in new_items if a.get("kind") == ingest.DISCARDED_KIND]
             if args.write_mode == "high":
-                write = conviction == "High"
+                # Discarded (finished move / tip) are stored too so the report icon
+                # can flag them; they never change sentiment/conviction.
+                write = conviction == "High" or bool(new_discarded)
             else:
                 write = ingest.futures_should_write(new_items, merged, now) or \
                     ingest.media_tv_batch_should_write(new_items, merged, meta)
@@ -299,6 +307,8 @@ def process_scrips(
             row["prev_conviction"] = stored_conv or "-"
             processed.append(row)
             tag = "NEW-HIGH" if row["conviction"] == "High" and stored_conv != "High" else ""
+            if new_discarded:
+                tag = (tag + f" discarded={len(new_discarded)}").strip()
             print(
                 f"    {action:9} {scrip:12} new={len(new_items)} "
                 f"{row['sentiment']}/{row['conviction']} (was {stored_conv or '-'}) {tag}"

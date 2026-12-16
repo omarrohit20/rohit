@@ -54,21 +54,35 @@ except ImportError:
 # RSS Feed Sources
 # ──────────────────────────────────────────────
 
+def _google_news_site_rss(query: str) -> str:
+    """Google News RSS search (India edition) for a publisher site."""
+    from urllib.parse import quote_plus
+
+    return (
+        "https://news.google.com/rss/search?q="
+        + quote_plus(query)
+        + "&hl=en-IN&gl=IN&ceid=IN:en"
+    )
+
+
+# MoneyControl (www.moneycontrol.com/rss/*.xml) and Business Standard
+# (www.business-standard.com/rss/markets-106.rss) answer HTTP 403 to automated
+# readers since Dec 2026, so their headlines are read via Google News site: search.
 RSS_FEEDS = {
     "moneycontrol_markets": {
-        "url": "https://www.moneycontrol.com/rss/marketreports.xml",
+        "url": _google_news_site_rss("site:moneycontrol.com markets stocks when:2d"),
         "source": "MoneyControl",
         "category": "Markets",
         "tier": 2,
     },
     "moneycontrol_news": {
-        "url": "https://www.moneycontrol.com/rss/latestnews.xml",
+        "url": _google_news_site_rss("site:moneycontrol.com news when:2d"),
         "source": "MoneyControl",
         "category": "General",
         "tier": 2,
     },
     "moneycontrol_business": {
-        "url": "https://www.moneycontrol.com/rss/business.xml",
+        "url": _google_news_site_rss("site:moneycontrol.com business companies when:2d"),
         "source": "MoneyControl",
         "category": "Business",
         "tier": 2,
@@ -98,7 +112,7 @@ RSS_FEEDS = {
         "tier": 2,
     },
     "business_standard": {
-        "url": "https://www.business-standard.com/rss/markets-106.rss",
+        "url": _google_news_site_rss("site:business-standard.com markets when:2d"),
         "source": "Business Standard",
         "category": "Markets",
         "tier": 2,

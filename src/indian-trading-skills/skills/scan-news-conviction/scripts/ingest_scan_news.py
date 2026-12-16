@@ -491,13 +491,9 @@ def _fetch_india_rss_for_scrip(
 def _mentions_scrip_or_company(text: str, scrip: str, company: str = "") -> bool:
     if not text:
         return False
-    text_l = text.lower()
-    if re.search(rf"\b{re.escape(scrip.lower())}\b", text_l):
-        return True
-    for token in _company_match_tokens(company):
-        if token in text_l:
-            return True
-    return False
+    # Strict: ticker written as a ticker or distinctive company name (no generic
+    # tokens such as "small", "fintech", "technologies", lowercase "route").
+    return headline_targets_scrip(text, scrip, company)
 
 
 def headline_primarily_mentions_company(title: str, scrip: str, company: str = "") -> bool:
@@ -523,53 +519,260 @@ def _title_has_phrase(title: str, phrase: str) -> bool:
     return bool(re.search(pat, title.lower()))
 
 
-def media_tv_headline_targets_scrip(title: str, scrip: str, company: str = "") -> bool:
-    """Strict media-TV match: company/scrip must appear in the **title** (word boundaries).
+# ---------------------------------------------------------------- strict scrip match
+# Group / family names: never identify one listed company on their own.
+COMPANY_GROUP_PREFIXES = frozenset(
+    {
+        "tata", "adani", "bajaj", "hdfc", "icici", "aditya", "birla", "mahindra",
+        "jsw", "godrej", "hindustan", "bharat", "bharti", "larsen", "state", "union",
+        "central", "punjab", "jindal", "torrent", "kalyani", "murugappa", "hinduja",
+    }
+)
+# Company first words that are ordinary English (Route Mobile, Quick Heal, ...).
+COMMON_WORD_FIRST_NAMES = frozenset(
+    {
+        "route", "quick", "persistent", "future", "prestige", "delta", "natural",
+        "alpha", "first", "great", "happy", "super", "smart", "fine", "gold", "silver",
+        "star", "royal", "prime", "modern", "classic", "standard", "premier", "supreme",
+        "new", "oil", "idea", "coal", "gateway", "eternal", "swan", "care", "safe",
+        "sterling", "ideal", "bright", "vision", "apex", "unity", "crown", "wonder",
+        "page", "life", "home", "max", "info", "sun", "capital", "credit", "equity",
+        "magic", "solar", "wind", "energy", "small", "axis", "focus", "trust", "data",
+        "network", "global", "metro", "city", "zen", "nippon", "sky", "blue", "green",
+    }
+)
+# Words that, following a company's first word, name a *different* entity
+# ("Axis Capital" is not Axis Bank, "Reliance Power" is not Reliance Industries).
+ENTITY_SUFFIX_WORDS = frozenset(
+    {
+        "capital", "finance", "financial", "securities", "power", "steel", "motors",
+        "energy", "green", "ports", "life", "general", "amc", "insurance", "health",
+        "healthcare", "technologies", "technology", "tech", "infra", "infrastructure",
+        "realty", "pharma", "bank", "industries", "mobile", "systems", "ventures",
+        "holdings", "enterprises", "chemicals", "cement", "cements", "electric",
+        "solar", "wind", "housing", "airlines", "telecom", "logistics", "consumer",
+        "foods", "retail", "jio", "money", "broking", "wealth", "asset", "mutual",
+        "fund", "auto", "metals", "mining", "renewables", "gas", "petroleum", "labs",
+        "laboratories", "hospitals", "projects", "construction", "communications",
+    }
+)
+_NAME_STOPWORDS = frozenset({"of", "and", "the", "&"})
 
-    Blocks fan-out from generic tokens (e.g. ``enterprises`` in ``Amber Enterprises``
-    attaching to every ``* Enterprises`` name).
+
+def _company_name_words(company: str) -> list[str]:
+    cleaned = COMPANY_SUFFIX_RE.sub(" ", company or "")
+    cleaned = re.sub(r"\([^)]*\)", " ", cleaned)
+    cleaned = re.sub(r"[^A-Za-z0-9&\s]", " ", cleaned)
+    words = [w for w in cleaned.split() if w]
+    while words and words[0].lower() == "the":
+        words = words[1:]
+    return words
+
+
+def _ticker_in_title(title: str, scrip: str) -> bool:
+    """Ticker as a whole word, written as a ticker: ``AXISBANK`` / ``HCLTech``.
+
+    Plain-English casing (``Route``, ``Idea``, ``oil``) does not count.
+    """
+    su = (_norm_scrip(scrip) or "")
+    if len(su) < 2 or not title:
+        return False
+    for m in re.finditer(rf"(?<![A-Za-z0-9]){re.escape(su)}(?![A-Za-z0-9])", title, re.I):
+        span = m.group(0)
+        if span == su or sum(1 for ch in span if ch.isupper()) >= 2:
+            return True
+    return False
+
+
+def headline_targets_scrip(title: str, scrip: str, company: str = "") -> bool:
+    """Strict match used by every scan-news path: the title must name this company.
+
+    - ticker written as a ticker (``AUBANK``, ``HCLTech``; not ``route``)
+    - full company name, or its first two words as a phrase (``AU Small``,
+      ``Axis Bank``, ``PB Fintech``, ``Route Mobile``, ``HCL Technologies``)
+    - first word alone only when it is distinctive (not a group name such as
+      Tata/Adani, not an ordinary English word) and not followed by another
+      entity word (``Axis Capital``, ``Reliance Power``)
+    Generic words such as ``small``, ``fintech``, ``technologies``, ``capital``
+    never match on their own.
     """
     title = (title or "").strip()
     if not title:
         return False
-    su = (_norm_scrip(scrip) or "").lower()
-    if su and _title_has_word(title, su):
+    if scrip and _ticker_in_title(title, scrip):
+        return True
+    words = _company_name_words(company)
+    if not words:
+        return False
+    if len(words) >= 2 and _title_has_phrase(title, " ".join(words)):
+        return True
+    # Phrase up to the 2nd non-stopword: "Bank of Baroda", "State Bank", "AU Small".
+    phrase: list[str] = []
+    real = 0
+    for w in words:
+        phrase.append(w)
+        if w.lower() not in _NAME_STOPWORDS:
+            real += 1
+        if real == 2:
+            break
+    if real == 2 and _title_has_phrase(title, " ".join(phrase)):
         return True
 
-    short = company_short_name(company)
-    if short:
-        if len(short.split()) >= 2 and _title_has_phrase(title, short):
-            return True
-        short_parts = [
-            p.lower()
-            for p in short.split()
-            if p and p.lower() not in GENERIC_COMPANY_SHORT_TOKENS
-        ]
-        if len(short_parts) >= 2:
-            if _title_has_phrase(title, " ".join(short_parts[:2])):
-                return True
-        elif len(short_parts) == 1 and len(short_parts[0]) >= 4:
-            if _title_has_word(title, short_parts[0]):
-                return True
-
-    distinctive: list[str] = []
-    for token in _company_match_tokens(company):
-        if token.lower() in GENERIC_COMPANY_SHORT_TOKENS:
+    first = words[0]
+    fl = first.lower()
+    if (
+        fl in GENERIC_COMPANY_SHORT_TOKENS
+        or fl in COMPANY_GROUP_PREFIXES
+        or fl in COMMON_WORD_FIRST_NAMES
+    ):
+        return False
+    rest = [w.lower() for w in words[1:] if w.lower() not in _NAME_STOPWORDS]
+    rest_generic = all(w in GENERIC_COMPANY_SHORT_TOKENS or w in ENTITY_SUFFIX_WORDS for w in rest)
+    if len(first) < 4:
+        # Short names (BSE, HCL, ITC) only when written in capitals.
+        if not (first.isupper() and re.search(rf"(?<![A-Za-z0-9]){re.escape(first)}(?![A-Za-z0-9])", title)):
+            return False
+    elif not (rest_generic or len(first) >= 6):
+        return False
+    second = rest[0] if rest else ""
+    for m in re.finditer(rf"\b{re.escape(fl)}\b", title.lower()):
+        nxt = re.match(r"\W+([A-Za-z]+)", title[m.end():])
+        nxt_w = nxt.group(1).lower() if nxt else ""
+        same_second = bool(second) and (second.startswith(nxt_w) or nxt_w.startswith(second))
+        if nxt_w and not same_second and nxt_w in ENTITY_SUFFIX_WORDS:
+            continue  # "Axis Capital", "Reliance Power": a different company
+        if len(first) < 4 and title[m.start():m.end()] != first:
             continue
-        if " " in token:
-            if _title_has_phrase(title, token):
-                return True
-            continue
-        if len(token) < 5:
-            continue
-        distinctive.append(token.lower())
-    if len(distinctive) >= 2:
-        if all(_title_has_word(title, t) for t in distinctive[:2]):
-            return True
-    elif len(distinctive) == 1 and _title_has_word(title, distinctive[0]):
         return True
-
     return False
+
+
+# ------------------------------------------- already-happened moves / stock tips
+# Headline reports a price move that has already happened (no fresh catalyst
+# left to trade) — "Gains 6.04%", "26% up in 2026", "rise up to 7%".
+_PRICE_MOVE_VERB = (
+    r"(?:gain(?:s|ed)?|ris(?:e|es|ing)|rose|jump(?:s|ed)?|surg(?:e|es|ed)|soar(?:s|ed)?|"
+    r"rall(?:y|ies|ied)|climb(?:s|ed)?|zoom(?:s|ed)?|spurt(?:s|ed)?|up|"
+    r"fall(?:s|ing)?|fell|drop(?:s|ped)?|slip(?:s|ped)?|declin(?:e|es|ed)|tank(?:s|ed)?|"
+    r"plung(?:e|es|ed)|crash(?:es|ed)?|sink(?:s)?|sank|slump(?:s|ed)?|tumbl(?:e|es|ed)|"
+    r"down|skid(?:s|ded)?|crack(?:s|ed)?|shed(?:s)?|lose(?:s)?|lost)"
+)
+PRICE_MOVE_RE = re.compile(
+    rf"\b{_PRICE_MOVE_VERB}\b(?:\W+[\w.]+){{0,4}}?\W+\d+(?:\.\d+)?\s*%"
+    r"|\b\d+(?:\.\d+)?\s*%\s*(?:up|down|higher|lower|gains?|rise|jump|surge|rally|fall|drop|returns?)\b",
+    re.I,
+)
+# A % move of a business number is news, not a price move ("Q3 profit jumps 30%").
+FUNDAMENTAL_NOUN_RE = re.compile(
+    r"\b(profit|pat|revenue|sales|income|ebitda|margins?|earnings|eps|orders?|order\s+book|"
+    r"loans?|advances|deposits?|aum|premiums?|production|output|volumes?|dispatch(?:es)?|"
+    r"deliveries|bookings|exports?|imports?|dividend|capex|guidance|subscribers?|gmv|nii|nim|"
+    r"disbursements?|collections?|traffic|capacity)\b",
+    re.I,
+)
+FORWARD_LOOKING_RE = re.compile(
+    r"\b(can|could|may|might|will|to|seen|expected|likely|set|poised|upside|potential)\b\W*$",
+    re.I,
+)
+STALE_OR_TIP_HEADLINE_RE = re.compile(
+    r"\b(?:upper|lower)\s+circuit\b"
+    r"|\b52[\s-]?week\s+(?:high|low)\b"
+    r"|\b(?:record|all[\s-]?time|lifetime)\s+(?:high|low)\b"
+    r"|\bmultibagger\b|\bwealth\s+creat|\bcagr\b"
+    r"|\b(?:share|stock)\s+returns?\b|\bcheck\s+(?:share\s+)?returns?\b|\bexpected\s+returns?\b"
+    r"|\bstop[\s-]?loss\b|\bstocks?\s+to\s+(?:buy|sell)\b|\b(?:buy|sell)\s+or\s+(?:sell|buy|hold)\b"
+    r"|\bintraday\b|\bkey\s+factors?\s+driving\b|\bmomentum\b"
+    r"|\bin\s+\d+\s+(?:sessions|trading\s+days|days|weeks)\b|\b(?:sessions?|days?)\s+in\s+a\s+row\b"
+    r"|\btechnical\s+(?:view|picks?|chart|analysis|outlook)\b"
+    r"|\bchartbild\b|\btradingview\b"
+    r"|\btop\s+\d+\s+stocks?\b|\bbest\s+(?:performing|all[\s-]?round)\b|\bwinners?\s+and\s+losers?\b",
+    re.I,
+)
+
+
+def is_stale_move_or_tip_headline(title: str) -> bool:
+    """True when the headline only reports a move that already happened, or is a
+    stock tip / chart page with no news (buy-sell calls with stop loss, multibagger,
+    wealth-creator lists, "Gains 6%", upper circuit, 52-week high, TradingView)."""
+    # % move of a business number ("profit jumps 30%") and forward-looking calls
+    # ("can rise 32%") are not stale: see stale_or_tip_reason.
+    return bool(stale_or_tip_reason(title))
+
+
+DISCARDED_KIND = "discarded"
+MAX_DISCARDED_STORED = 10
+
+
+def stale_or_tip_reason(title: str) -> str:
+    """Short reason for a discarded headline ('' when it is not one)."""
+    title = (title or "").strip()
+    m = STALE_OR_TIP_HEADLINE_RE.search(title)
+    if m:
+        return m.group(0).strip()
+    for pm in PRICE_MOVE_RE.finditer(title):
+        window = title[max(0, pm.start() - 30): pm.end()]
+        if FUNDAMENTAL_NOUN_RE.search(window):
+            continue
+        if FORWARD_LOOKING_RE.search(title[max(0, pm.start() - 16): pm.start()]):
+            continue
+        return pm.group(0).strip()
+    return ""
+
+
+def as_discarded(article: dict) -> dict:
+    """Copy tagged kind=discarded: stored in ``discarded_news``, never scored."""
+    out = dict(article)
+    if out.get("kind") != DISCARDED_KIND:
+        out["discarded_from"] = out.get("kind") or "news"
+    out["kind"] = DISCARDED_KIND
+    out.pop("media_tv", None)
+    out["discard_reason"] = out.get("discard_reason") or stale_or_tip_reason(out.get("title") or "")
+    return out
+
+
+def discard_if_stale(article: dict, scrip: str, company: str = "") -> dict | None:
+    """Company/analyst headline naming this scrip but only a finished move or a tip
+    (``is_stale_move_or_tip_headline``) -> discarded copy; otherwise None."""
+    if article.get("kind") not in ("news", "analyst"):
+        return None
+    title = (article.get("title") or "").strip()
+    if not is_stale_move_or_tip_headline(title):
+        return None
+    if not headline_targets_scrip(title, scrip, company):
+        return None
+    return as_discarded(article)
+
+
+def classify_stored_article(article: dict, scrip: str, company: str = "") -> dict | None:
+    """Re-check a stored headline with the current rules.
+
+    Returns the article (unchanged), a discarded copy (finished move / tip), or
+    None (wrong company -> drop).
+    """
+    kind = article.get("kind")
+    if kind not in ("news", "analyst"):
+        return article
+    title = (article.get("title") or "").strip()
+    if not headline_targets_scrip(title, scrip, company):
+        return None
+    if is_stale_move_or_tip_headline(title):
+        return as_discarded(article)
+    return article
+
+
+def keep_scoring_article(article: dict, scrip: str, company: str = "") -> bool:
+    """Stored/new company or analyst headline still valid for scoring this scrip."""
+    out = classify_stored_article(article, scrip, company)
+    return out is not None and out.get("kind") != DISCARDED_KIND
+
+
+def media_tv_headline_targets_scrip(title: str, scrip: str, company: str = "") -> bool:
+    """Strict media-TV match: company/scrip must appear in the **title**.
+
+    Same rule as :func:`headline_targets_scrip` (blocks ``Axis Capital`` → AXISBANK,
+    ``enterprises`` fan-out, plain-English tickers).
+    """
+    return headline_targets_scrip(title, scrip, company)
 
 
 def _is_multi_stock_roundup(title: str, summary: str, scrip: str) -> bool:
@@ -580,6 +783,10 @@ def _is_multi_stock_roundup(title: str, summary: str, scrip: str) -> bool:
 
 def is_company_specific_news(article: dict, scrip: str, company: str = "") -> bool:
     """True when kind=news is about this company, not a generic market/sector headline."""
+    if article.get("kind") in ("news", "analyst") and is_stale_move_or_tip_headline(
+        article.get("title") or ""
+    ):
+        return False
     if article.get("kind") != "news":
         return True
 
@@ -620,6 +827,8 @@ def is_futures_headline_news(article: dict, scrip: str, company: str = "") -> bo
 
     title = (article.get("title") or "").strip()
     summary = (article.get("summary") or "").strip()
+    if is_stale_move_or_tip_headline(title):
+        return False
     if not headline_primarily_mentions_company(title, scrip, company):
         return False
     if GENERIC_MARKET_NEWS_RE.search(title):
@@ -800,7 +1009,7 @@ def stored_futures_headline_title_keys(doc: dict | None) -> set[str]:
         key = _title_key(a.get("title") or "")
         if key:
             keys.add(key)
-    for a in list(doc.get("regulatory_news") or []):
+    for a in list(doc.get("regulatory_news") or []) + list(doc.get("discarded_news") or []):
         key = _title_key(a.get("title") or "")
         if key:
             keys.add(key)
@@ -823,8 +1032,8 @@ def is_new_company_news(article: dict, stored_doc: dict | None) -> bool:
 
 
 def is_new_futures_headline(article: dict, stored_doc: dict | None) -> bool:
-    """False when this company/analyst headline is already stored on scrip_news."""
-    if article.get("kind") not in FUTURES_SCORING_KINDS:
+    """False when this company/analyst/discarded headline is already stored on scrip_news."""
+    if article.get("kind") not in FUTURES_SCORING_KINDS | {DISCARDED_KIND}:
         return True
     key = _title_key(article.get("title") or "")
     if not key:
@@ -840,14 +1049,24 @@ def filter_futures_company_news(
     now: datetime,
     company_news_days: int = DEFAULT_FUTURES_COMPANY_NEWS_DAYS,
 ) -> list[dict]:
-    """Futures skill: company, analyst, or high-exposure regulatory headlines."""
+    """Futures skill: company, analyst, or high-exposure regulatory headlines.
+
+    Company/analyst headlines that only report a finished move or a tip come back
+    as kind=discarded (stored apart, never scored).
+    """
     out: list[dict] = []
     for a in articles:
-        if a.get("kind") not in FUTURES_SCORING_KINDS:
+        if a.get("kind") not in FUTURES_SCORING_KINDS | {DISCARDED_KIND}:
             continue
         if not article_in_company_news_window(a, now, company_news_days):
             continue
-        if not is_futures_scoring_news(a, scrip, company):
+        if a.get("kind") != DISCARDED_KIND:
+            disc = discard_if_stale(a, scrip, company)
+            if disc is not None:
+                a = disc
+            elif not is_futures_scoring_news(a, scrip, company):
+                continue
+        if not is_new_futures_headline(a, stored_doc):
             continue
         if not is_new_futures_headline(a, stored_doc):
             continue
@@ -1321,6 +1540,8 @@ def media_tv_scrip_eligible(
     summary = (article.get("summary") or "").strip()
     text = f"{title} {summary}".strip()
     company = meta.get("company") or ""
+    if is_stale_move_or_tip_headline(title):
+        return False
     if not media_tv_headline_targets_scrip(title, scrip, company):
         return False
     if article.get("event_type") == "Earnings" or MEDIA_TV_RESULTS_RE.search(text):
@@ -1394,6 +1615,10 @@ def map_media_articles_to_scrips(
                 candidates.add(scrip)
         for scrip in candidates:
             meta = universe[scrip]
+            disc = discard_if_stale(article, scrip, meta.get("company") or "")
+            if disc is not None:
+                by_scrip.setdefault(scrip, []).append(disc)  # finished move / tip
+                continue
             if _is_multi_stock_roundup(title, summary, scrip):
                 continue
             if not media_tv_scrip_eligible(article, scrip, meta):
@@ -1410,6 +1635,8 @@ def media_tv_batch_should_write(
     """Write when conviction is High or a new TV results / index headline qualifies."""
     if not new_items:
         return False
+    if any(a.get("kind") == DISCARDED_KIND for a in new_items):
+        return True  # store it so the news icon can show "discarded"
     scoring = drop_regulatory_unless_high_conviction(merged_articles)
     _, conviction = conviction_from_articles(scoring)
     if conviction == REGULATORY_STORAGE_CONVICTION or conviction == "High":
@@ -1499,7 +1726,7 @@ def apply_futures_media_tv_batch(
         cleaned = select_futures_company_news(filtered, min_impact, now)
         if not cleaned:
             continue
-        merged = merge_stored_and_new_articles(existing, cleaned)
+        merged = merge_stored_and_new_articles(existing, cleaned, scrip, company)
         merged = drop_regulatory_unless_high_conviction(merged)
         before_keys = stored_futures_headline_title_keys(existing)
         new_items = [
@@ -1913,6 +2140,8 @@ def select_futures_company_news(
         return picked[:n]
 
     combined = take("news", 10) + take("analyst", 6) + take(REGULATORY_KIND, 4)
+    # Discarded (finished move / tip) pass through unscored, regardless of impact.
+    combined += [a for a in articles if a.get("kind") == DISCARDED_KIND][:MAX_DISCARDED_STORED]
     seen = set()
     uniq = []
     for a in combined:
@@ -1925,7 +2154,11 @@ def select_futures_company_news(
 
 
 def articles_for_overall_sentiment(articles: list[dict]) -> list[dict]:
-    """Company, analyst, and regulatory always count; sectoral only if count >= 3."""
+    """Company, analyst, and regulatory always count; sectoral only if count >= 3.
+
+    Discarded headlines (finished move / tip) never count.
+    """
+    articles = [a for a in articles if a.get("kind") != DISCARDED_KIND]
     sectoral = [a for a in articles if a.get("kind") == "sectoral"]
     if len(sectoral) >= MIN_SECTORAL_FOR_SENTIMENT:
         return list(articles)
@@ -1980,14 +2213,26 @@ def futures_should_write(
 
 
 def merge_stored_and_new_articles(
-    existing: dict | None, new_articles: list[dict]
+    existing: dict | None,
+    new_articles: list[dict],
+    scrip: str = "",
+    company: str = "",
 ) -> list[dict]:
-    """Append new headlines to stored scrip_news articles; dedupe by title."""
+    """Append new headlines to stored scrip_news articles; dedupe by title.
+
+    With ``scrip``, stored company/analyst headlines that fail the current rules
+    (wrong company, already-happened move, stock tip) are dropped.
+    """
     if not new_articles:
         return articles_from_doc(existing) if existing else []
     if not existing:
         return list(new_articles)
     merged = articles_from_doc(existing)
+    if scrip:
+        merged = [
+            out for out in (classify_stored_article(a, scrip, company) for a in merged)
+            if out is not None
+        ]
     seen = {_title_key(a.get("title") or "") for a in merged if _title_key(a.get("title") or "")}
     for article in new_articles:
         key = _title_key(article.get("title") or "")
@@ -2000,10 +2245,20 @@ def merge_stored_and_new_articles(
 
 
 def articles_from_doc(doc: dict) -> list[dict]:
-    """Rebuild a kind-tagged article list from a stored scrip_news document."""
+    """Rebuild a kind-tagged article list from a stored scrip_news document.
+
+    ``discarded_news`` is stored apart from ``articles``; it is appended here
+    (kind=discarded) so merges keep it.
+    """
+    discarded = []
+    for item in doc.get("discarded_news") or []:
+        if isinstance(item, dict):
+            row = dict(item)
+            row["kind"] = DISCARDED_KIND
+            discarded.append(row)
     stored = list(doc.get("articles") or [])
     if stored and any(a.get("kind") for a in stored):
-        return stored
+        return stored + discarded
     rebuilt: list[dict] = []
     for kind, key in (
         ("news", "news"),
@@ -2015,7 +2270,24 @@ def articles_from_doc(doc: dict) -> list[dict]:
             row = dict(item)
             row["kind"] = row.get("kind") or kind
             rebuilt.append(row)
-    return rebuilt or stored
+    return (rebuilt or stored) + discarded
+
+
+def discarded_for_storage(articles: list[dict]) -> list[dict]:
+    """Discarded headlines to store: newest first, deduped, capped."""
+    seen: set[str] = set()
+    items: list[dict] = []
+    for a in articles:
+        if a.get("kind") != DISCARDED_KIND:
+            continue
+        key = _title_key(a.get("title") or "")
+        if key and key in seen:
+            continue
+        if key:
+            seen.add(key)
+        items.append(a)
+    items.sort(key=lambda a: _as_naive(parse_published(a.get("published"))) or datetime.min, reverse=True)
+    return items[:MAX_DISCARDED_STORED]
 
 
 def overall_sentiment(articles: list[dict]) -> str:
@@ -2342,6 +2614,8 @@ def _row_new_insertions(row: dict[str, Any]) -> list[dict]:
     out: list[dict] = []
     seen: set[str] = set()
     for a in row.get("new_articles") or []:
+        if a.get("kind") == DISCARDED_KIND:
+            continue  # never a conviction driver
         key = _title_key(a.get("title") or "")
         if key and key not in seen:
             seen.add(key)
@@ -2633,14 +2907,15 @@ def upsert_scrip(
 ) -> str:
     now = datetime.now()
     existing = coll.find_one({"scrip": scrip})
+    discarded = discarded_for_storage(articles)
     articles = drop_regulatory_unless_high_conviction(articles)
-    articles = articles_for_overall_sentiment(articles)
+    articles = articles_for_overall_sentiment(articles)  # discarded excluded
     if not articles:
         retained = retain_recent_stored_articles(existing, [], news_days, now)
         articles = articles_for_overall_sentiment(
             drop_regulatory_unless_high_conviction(retained)
         )
-    if not articles and not existing:
+    if not articles and not discarded and not existing:
         return "skip_empty"
     sentiment = overall_sentiment(articles)
     conviction = conviction_for(articles, sentiment)
@@ -2654,6 +2929,8 @@ def upsert_scrip(
         "sectoral_news": sectoral,
         "analyst_calls": analyst,
         "regulatory_news": regulatory,
+        # Finished move / tip headlines: shown in the preview, never scored.
+        "discarded_news": discarded,
         "overall_sentiment": sentiment,
         "conviction": conviction,
         "article_count": len(articles),
@@ -2748,11 +3025,38 @@ def recompute_scrip_news(coll, relabel: bool = False) -> dict[str, int]:
 
     relabel=True re-scores each stored headline's sentiment with the active backend first.
     """
-    counts = {"checked": 0, "updated": 0, "unchanged": 0, "relabeled": 0}
+    counts = {"checked": 0, "updated": 0, "unchanged": 0, "relabeled": 0, "dropped": 0, "discarded": 0}
     now = datetime.now()
+    try:
+        companies = {
+            _norm_scrip(d.get("scrip")): d.get("company") or ""
+            for d in coll.database[SCRIP_COLLECTION].find({}, {"scrip": 1, "company": 1, "_id": 0})
+            if _norm_scrip(d.get("scrip"))
+        }
+    except Exception:
+        companies = {}
     for doc in coll.find({}):
         counts["checked"] += 1
         stored = articles_from_doc(doc)
+        # Re-check stored company/analyst headlines with the current rules:
+        # wrong company -> dropped; finished move / tip -> discarded_news (unscored).
+        scrip_key = _norm_scrip(doc.get("scrip"))
+        n_moved = 0
+        if scrip_key:
+            kept = []
+            for a in stored:
+                out = classify_stored_article(a, scrip_key, companies.get(scrip_key, ""))
+                if out is None:
+                    counts["dropped"] += 1
+                    print(f"    drop {scrip_key}: {(a.get('title') or '')[:110]}")
+                    continue
+                if out.get("kind") == DISCARDED_KIND and a.get("kind") != DISCARDED_KIND:
+                    n_moved += 1
+                    print(f"    discard {scrip_key}: {(a.get('title') or '')[:110]}")
+                kept.append(out)
+            counts["discarded"] += n_moved
+            stored = kept
+        discarded = discarded_for_storage(stored)
         n_relabeled = 0
         if relabel:
             stored = [dict(a) for a in stored]
@@ -2770,11 +3074,14 @@ def recompute_scrip_news(coll, relabel: bool = False) -> dict[str, int]:
         same_score = prev_sent == sentiment and prev_conv == conviction
         same_sectoral = prev_sectoral == len(sectoral)
         same_regulatory = prev_regulatory == len(regulatory)
+        same_discarded = len(doc.get("discarded_news") or []) == len(discarded)
         if (
             same_score
             and not n_relabeled
+            and not n_moved
             and same_sectoral
             and same_regulatory
+            and same_discarded
             and len(doc.get("articles") or []) == len(articles)
         ):
             counts["unchanged"] += 1
@@ -2788,6 +3095,7 @@ def recompute_scrip_news(coll, relabel: bool = False) -> dict[str, int]:
                     "sectoral_news": sectoral,
                     "analyst_calls": analyst,
                     "regulatory_news": regulatory,
+                    "discarded_news": discarded,
                     "article_count": len(articles),
                     "overall_sentiment": sentiment,
                     "conviction": conviction,
@@ -2979,7 +3287,8 @@ def main() -> None:
         print(
             f"\nDone. checked={counts['checked']} updated={counts['updated']} "
             f"relabeled_headlines={counts['relabeled']} "
-            f"unchanged={counts['unchanged']} purged_futures_skill={purge_count} "
+            f"unchanged={counts['unchanged']} dropped_headlines={counts['dropped']} discarded_headlines={counts['discarded']} "
+            f"purged_futures_skill={purge_count} "
             f"collection={SCAN_DB}.{TARGET_COLLECTION}"
         )
         client.close()
@@ -3053,7 +3362,7 @@ def main() -> None:
             )
             dropped = before - len(filtered)
             cleaned = select_futures_company_news(filtered, args.min_impact, now)
-            merged = merge_stored_and_new_articles(existing, cleaned)
+            merged = merge_stored_and_new_articles(existing, cleaned, scrip, company)
             # No sectoral news in this skill: drop any stored from older runs.
             merged = [a for a in merged if a.get("kind") != "sectoral"]
             merged = drop_regulatory_unless_high_conviction(merged)

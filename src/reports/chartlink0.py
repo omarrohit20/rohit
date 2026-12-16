@@ -1589,6 +1589,7 @@ def main():
                 #(df['PCT_day_change'] > -1.5) &
                 (df['monthLowChange'] > -3) &
                 ((df['yearLowChange'] > 15) | (df['PCT_day_change_pre2'] > 1)) &
+                ((abs(df['PCT_day_change']) > 1.1) | (abs(df['PCT_day_change_pre1']) > 1.1) | (abs(df['PCT_day_change_pre2']) > 1.1)) &
                 (((df['PCT_day_change_pre1'] > -0.5) & (df['PCT_day_change_pre2'] > -0.5)) | (abs(df['PCT_day_change_pre1']) > 1.5) | (abs(df['PCT_day_change_pre2']) > 1.5)) &
                 # (~df['systemtime'].str.contains('10:3', case=False, regex=True, na=False)) &
                 # (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
@@ -1630,6 +1631,7 @@ def main():
                 #(df['PCT_day_change'] < 1.5) &
                 (df['monthHighChange'] < 3) &
                 ((df['yearHighChange'] < -15) | (df['PCT_day_change_pre2'] < -1)) &
+                ((abs(df['PCT_day_change']) > 1.1) | (abs(df['PCT_day_change_pre1']) > 1.1) | (abs(df['PCT_day_change_pre2']) > 1.1)) &
                 (((df['PCT_day_change_pre1'] < 0.5) & (df['PCT_day_change_pre2'] < 0.5)) | (abs(df['PCT_day_change_pre1']) > 1.5) | (abs(df['PCT_day_change_pre2']) > 1.5)) &
                 # (~df['systemtime'].str.contains('10:3', case=False, regex=True, na=False)) &
                 # (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
@@ -1683,6 +1685,7 @@ def main():
                     ) |
                     (
                         (~keys.isin(notallowed)) &
+                        (abs(df['monthHighChange']) > 1.3) &
                         (df['forecast_day_PCT10_change'] < 0) &
                         (df['PCT_day_change'] > -2) &
                         (df['PCT_day_change'] < 0.7) &
@@ -1693,6 +1696,7 @@ def main():
                     (
                         (df['PCT_day_change'] > -2) &
                         (
+                            (abs(df['monthHighChange']) > 1.3) &
                             #(df['systemtime'].str.contains('09:4', case=False, regex=True, na=False)) |
                             (df['systemtime'].str.contains('09:5', case=False, regex=True, na=False)) |
                             (df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) |
@@ -1771,6 +1775,7 @@ def main():
                     ) |
                     (
                         (~keys.isin(notallowed)) &
+                        (abs(df['monthLowChange']) > 1.3) &
                         (df['forecast_day_PCT10_change'] > 0) &
                         (df['PCT_day_change'] < 2) &
                         (df['PCT_day_change'] > -0.7) &
@@ -1781,6 +1786,7 @@ def main():
                     (
                         (df['PCT_day_change'] < 2) &
                         (
+                            (abs(df['monthLowChange']) > 1.3) &
                             #(df['systemtime'].str.contains('09:4', case=False, regex=True, na=False)) |
                             (df['systemtime'].str.contains('09:5', case=False, regex=True, na=False)) |
                             (df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) |

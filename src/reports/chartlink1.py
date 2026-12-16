@@ -1555,10 +1555,11 @@ def main():
         filtered_df = df
         try:
             if len(dfch) <= 5:
-                allowed = rb.news_sentiment_scrips('Bullish')
+                bullish = rb.news_sentiment_scrips('Bullish')
+                bearish = rb.news_sentiment_scrips('Bearish')
                 keys = df['scrip'].astype(str).str.strip().str.upper()
                 filtered_df = df[
-                    keys.isin(allowed) &
+                    (keys.isin(bullish) | keys.isin(bearish)) &
                     (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) &
                     (~df['systemtime'].str.contains('09:3', case=False, regex=True, na=False))
                     ]
@@ -1575,7 +1576,11 @@ def main():
         empty_df = pd.DataFrame(columns=expected_columns)
         filtered_df = df
         try:
+            bullish = rb.news_sentiment_scrips('Bullish')
+            bearish = rb.news_sentiment_scrips('Bearish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                (keys.isin(bullish) | keys.isin(bearish)) &
                 ((df['forecast_day_PCT10_change']) > 5) &
                 (~df['systemtime'].str.contains('09:', case=False, regex=True, na=False))
                 ]    
@@ -1591,7 +1596,11 @@ def main():
         empty_df = pd.DataFrame(columns=expected_columns)
         filtered_df = df
         try:
+            bullish = rb.news_sentiment_scrips('Bullish')
+            bearish = rb.news_sentiment_scrips('Bearish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                (keys.isin(bullish) | keys.isin(bearish)) &
                 ((df['forecast_day_PCT10_change']) > 5) &
                 (~df['systemtime'].str.contains('09:', case=False, regex=True, na=False))
                 ]    
@@ -1609,10 +1618,11 @@ def main():
         filtered_df = df
         try:
             if len(dfch) <= 5:
-                allowed = rb.news_sentiment_scrips('Bearish')
+                bullish = rb.news_sentiment_scrips('Bullish')
+                bearish = rb.news_sentiment_scrips('Bearish')
                 keys = df['scrip'].astype(str).str.strip().str.upper()
                 filtered_df = df[
-                    keys.isin(allowed) &
+                    (keys.isin(bullish) | keys.isin(bearish)) &
                     (~df['systemtime'].str.contains('09:2', case=False, regex=True, na=False)) &
                     (~df['systemtime'].str.contains('09:3', case=False, regex=True, na=False))
                     ]   
@@ -1629,7 +1639,11 @@ def main():
         empty_df = pd.DataFrame(columns=expected_columns)
         filtered_df = df
         try:
+            bullish = rb.news_sentiment_scrips('Bullish')
+            bearish = rb.news_sentiment_scrips('Bearish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                (keys.isin(bullish) | keys.isin(bearish)) &
                 ((df['forecast_day_PCT10_change']) < -5) &
                 (~df['systemtime'].str.contains('09:', case=False, regex=True, na=False))
                 ]    
@@ -1645,7 +1659,11 @@ def main():
         empty_df = pd.DataFrame(columns=expected_columns)
         filtered_df = df
         try:
+            bullish = rb.news_sentiment_scrips('Bullish')
+            bearish = rb.news_sentiment_scrips('Bearish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                (keys.isin(bullish) | keys.isin(bearish)) &
                 ((df['forecast_day_PCT10_change']) < -5) &
                 (~df['systemtime'].str.contains('09:', case=False, regex=True, na=False))
                 ]    
