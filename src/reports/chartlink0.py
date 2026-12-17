@@ -1577,6 +1577,8 @@ def main():
 
     st.divider()
     st.subheader("Market Reversals Only - reversed GT0.7 or In Green")
+    st.text('3-4 day up, may reversal sell after 10:00(Avoid  Buy). Check sell side count after 10:00')
+    st.text('3-4 day down, may reversal buy after 10:00(Avoid Sell) Check buy side count after 10:00')
     st.divider()
 
     col2, col3, col5, col6 = st.columns(4)
@@ -1610,18 +1612,20 @@ def main():
             filtered_df = df[
                 # (df['forecast_day_PCT10_change'] < 1) &
                 #(df['PCT_day_change'] > -1.5) &
-                (df['monthLowChange'] > -3) &
-                ((df['yearLowChange'] < -15) | (df['PCT_day_change_pre2'] < -1)) &
-                (((df['PCT_day_change_pre1'] > -0.5) & (df['PCT_day_change_pre2'] > -0.5)) | (abs(df['PCT_day_change_pre1']) > 1.5) | (abs(df['PCT_day_change_pre2']) > 1.5)) &
+                # (df['monthLowChange'] > -3) &
+                # ((df['yearLowChange'] < -15) | (df['PCT_day_change_pre2'] < -1)) &
+                # (((df['PCT_day_change_pre1'] > -0.5) & (df['PCT_day_change_pre2'] > -0.5)) | (abs(df['PCT_day_change_pre1']) > 1.5) | (abs(df['PCT_day_change_pre2']) > 1.5)) &
                 # (~df['systemtime'].str.contains('10:3', case=False, regex=True, na=False)) &
                 # (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
                 # (~df['systemtime'].str.contains('10:5', case=False, regex=True, na=False)) &
-                (~df['systemtime'].str.contains('11:5', case=False, regex=True, na=False)) &
+                # (~df['systemtime'].str.contains('11:5', case=False, regex=True, na=False)) &
+                (df['highTail'] < 1.5) &
+                (df['lowTail'] < 1.5) &
                 (~df['systemtime'].str.contains('12', case=False, regex=True, na=False))
             ]
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'Buy Check Morning Down Breakup 02s', height=200, color='LG')
+        rb.render(st, filtered_df, 'Buy\Sell Check Morning Down Breakup 00s', height=200, color='LG')
     with col5:
         df = rb.getdf('sell-check-morning-up-breakdown-01')
         filtered_df = df
@@ -1652,18 +1656,20 @@ def main():
             filtered_df = df[
                 # (df['forecast_day_PCT10_change'] > -1) &
                 # (df['PCT_day_change'] < 1.5) &
-                (df['monthHighChange'] < 3) &
-                ((df['yearHighChange'] < -15) | (df['PCT_day_change_pre2'] < -1)) &
-                (((df['PCT_day_change_pre1'] < 0.5) & (df['PCT_day_change_pre2'] < 0.5)) | (abs(df['PCT_day_change_pre1']) > 1.5) | (abs(df['PCT_day_change_pre2']) > 1.5)) &
+                # (df['monthHighChange'] < 3) &
+                # ((df['yearHighChange'] < -15) | (df['PCT_day_change_pre2'] < -1)) &
+                # (((df['PCT_day_change_pre1'] < 0.5) & (df['PCT_day_change_pre2'] < 0.5)) | (abs(df['PCT_day_change_pre1']) > 1.5) | (abs(df['PCT_day_change_pre2']) > 1.5)) &
                 # (~df['systemtime'].str.contains('10:3', case=False, regex=True, na=False)) &
                 # (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
                 # (~df['systemtime'].str.contains('10:5', case=False, regex=True, na=False)) &
-                (~df['systemtime'].str.contains('11:5', case=False, regex=True, na=False)) &
+                # (~df['systemtime'].str.contains('11:5', case=False, regex=True, na=False)) &
+                (df['highTail'] < 1.5) &
+                (df['lowTail'] < 1.5) &
                 (~df['systemtime'].str.contains('12', case=False, regex=True, na=False))
             ]
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'Sell Check Morning Up Breakdown 02s', height=200, color='LG')
+        rb.render(st, filtered_df, 'Sell\Buy Check Morning Up Breakdown 00', height=200, color='LG')
 
     st.text('Ignore Buy high conviction Bearish or today yellow news Bearish, Ignore sell high conviction Bullish or today yellow news Bullish')
     col1, col2, col3, col4 = st.columns(4)
