@@ -2292,26 +2292,37 @@ def _breakout_colour_enabled(coll_name):
 
 
 # Breakout-Beey-2 / Breakout-Siill-2: when 09:15 + 09:20 + 09:25 records total >= 3,
-# keep only scrips with a strong PCT_day_change (Beey < -2, Siill > 2).
+# or 09:20 + 09:25 + 09:30 records total >= 3, keep only scrips whose
+# PCT_day_change meets every bound below (Beey: -4.5 < x < -2; Siill: x > 2).
 _BREAKOUT2_OPENING_SLOTS = (' 09:15:', ' 09:20:', ' 09:25:')
+_BREAKOUT2_OPENING_SLOTS1 = (' 09:20:', ' 09:25:', ' 09:30:')
 _BREAKOUT2_OPENING_MIN = 3
 _BREAKOUT2_PCT_RULE = {
-    'Breakout-Beey-2': ('$lt', -2.3),
-    'Breakout-Siill-2': ('$gt', 2.3),
+    'Breakout-Beey-2': {'$lt': -2, '$gt': -4.5},
+    'Breakout-Siill-2': {'$gt': 2, '$lt': 4.5},
+}
+_BREAKOUT2_PCT_OPS = {
+    '$lt': lambda s, v: s < v,
+    '$lte': lambda s, v: s <= v,
+    '$gt': lambda s, v: s > v,
+    '$gte': lambda s, v: s >= v,
 }
 
 
 def breakout2_opening_heavy(coll_name):
-    """True when the 09:15, 09:20 and 09:25 records together number 3 or more."""
-    return sum(_cnt(coll_name, slot) for slot in _BREAKOUT2_OPENING_SLOTS) >= _BREAKOUT2_OPENING_MIN
+    """True when either opening window (09:15+09:20+09:25, or 09:20+09:25+09:30)
+    has 3 or more records in total."""
+    return any(
+        sum(_cnt(coll_name, slot) for slot in slots) >= _BREAKOUT2_OPENING_MIN
+        for slots in (_BREAKOUT2_OPENING_SLOTS, _BREAKOUT2_OPENING_SLOTS1)
+    )
 
 
 def breakout2_extra(coll_name):
     """Extra Mongo filter for the collection: the PCT_day_change rule when heavy, else {}."""
     rule = _BREAKOUT2_PCT_RULE.get(coll_name)
     if rule and breakout2_opening_heavy(coll_name):
-        op, val = rule
-        return {'PCT_day_change': {op: val}}
+        return {'PCT_day_change': dict(rule)}
     return {}
 
 
@@ -2322,9 +2333,11 @@ def breakout2_filter_df(coll_name, df):
         return df
     if 'PCT_day_change' not in df.columns:
         return df.iloc[0:0]
-    op, val = rule
     pct = pd.to_numeric(df['PCT_day_change'], errors='coerce')
-    return df[pct < val] if op == '$lt' else df[pct > val]
+    keep = pd.Series(True, index=df.index)
+    for op, val in rule.items():
+        keep &= _BREAKOUT2_PCT_OPS[op](pct, val)
+    return df[keep]
 
 
 def apply_breakout_highlight_volume(row):
@@ -2368,8 +2381,9 @@ def apply_breakout_highlight_volume(row):
 
         # Green skipped when year5HighChange > 0; red skipped when year5LowChange < 0
         # (values from the Breakout-Beey-2 / Breakout-Siill-2 record).
-        # When 09:15+09:20+09:25 records total >= 3, only PCT_day_change < -2.3 (Beey)
-        # / > 2.3 (Siill) are coloured.
+        # When 09:15+09:20+09:25 or 09:20+09:25+09:30 records total >= 3, only
+        # -4.5 < PCT_day_change < -2 (Beey) / PCT_day_change > 2 (Siill) are coloured
+        # (_BREAKOUT2_PCT_RULE).
         if _has_scrip(
             'Breakout-Beey-2', scrip,
             extra={'year5HighChange': {'$not': {'$gt': 0}}, **breakout2_extra('Breakout-Beey-2')}

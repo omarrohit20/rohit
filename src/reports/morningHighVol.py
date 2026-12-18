@@ -357,6 +357,8 @@ def main():
                 # ((~df['systemtime'].str.contains('09:5', case=False, na=False)) | keys.isin(bearish_high_scan_news)) &
                 (~df['processor'].str.contains('buy-breakout')) &
                 (~df['processor'].str.contains('morning-volume-breakout-buy')) &
+                ((~df['systemtime'].str.contains('09:1', case=False, na=False))) &
+                ((~df['systemtime'].str.contains('09:20', case=False, na=False))) &
                 ((~df['systemtime'].str.contains('11:', case=False, na=False))) &
                 ((~df['systemtime'].str.contains('12:', case=False, na=False)))  
             ]
@@ -382,6 +384,8 @@ def main():
                 # ((~df['systemtime'].str.contains('09:5', case=False, na=False)) | keys.isin(bearish_high_scan_news)) &
                 (~df['processor'].str.contains('sell-breakout')) &
                 (~df['processor'].str.contains('morning-volume-breakout-sell')) &
+                ((~df['systemtime'].str.contains('09:1', case=False, na=False))) &
+                ((~df['systemtime'].str.contains('09:20', case=False, na=False))) &
                 ((~df['systemtime'].str.contains('11:', case=False, na=False))) &
                 ((~df['systemtime'].str.contains('12:', case=False, na=False)))  
             ]
@@ -398,7 +402,13 @@ def main():
         filtered_df = rb.getdf('buy-breakout')
         try:
             filtered_df = filtered_df[
+                            (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False))].sort_values('PCT_day_change_pre1', ascending=False).head(2)
+            filtered_df = filtered_df[
                 (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                (
+                    (abs(abs(filtered_df['PCT_change']) - abs(filtered_df['PCT_day_change'])) < 0.7) |
+                    (abs(filtered_df['PCT_day_change']) > 2)
+                ) &
                 (abs(filtered_df['PCT_day_change']) < 2) &
                 (
                     ((abs(filtered_df['PCT_day_change']) + 3.5) < abs(filtered_df['PCT_day_change_pre1'])) |
@@ -407,7 +417,7 @@ def main():
                 ((abs(filtered_df['PCT_day_change']) + 1.3) < abs(filtered_df['PCT_day_change_pre1'])) &
                 (filtered_df['PCT_day_change_pre2'] < 1) &
                 (filtered_df['PCT_day_change_pre1'] > 1.7)
-                ].sort_values('PCT_day_change_pre1', ascending=False).head(2)
+                ]
         except KeyError as e:
             print("")
         rb.render(st, filtered_df, 'DOJI : buy-breakout', height=200)
@@ -416,6 +426,10 @@ def main():
         try:
             filtered_df = filtered_df[
                 (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                (
+                    (abs(abs(filtered_df['PCT_change']) - abs(filtered_df['PCT_day_change'])) < 0.7) |
+                    (abs(filtered_df['PCT_day_change']) > 2)
+                ) &
                 (abs(filtered_df['PCT_day_change']) < 2) &
                 (
                     ((abs(filtered_df['PCT_day_change']) + 3.5) < abs(filtered_df['PCT_day_change_pre1'])) |
@@ -432,16 +446,22 @@ def main():
         filtered_df = rb.getdf('sell-breakout')
         try:
             filtered_df = filtered_df[
-                (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
-                (abs(filtered_df['PCT_day_change']) < 2) &
-                (
-                    ((abs(filtered_df['PCT_day_change']) + 3.5) < abs(filtered_df['PCT_day_change_pre1'])) |
-                    (abs(filtered_df['PCT_day_change']) < 1.7)
-                ) &
-                ((abs(filtered_df['PCT_day_change']) + 1.3) < abs(filtered_df['PCT_day_change_pre1'])) &
-                (filtered_df['PCT_day_change_pre2'] > -1) &
-                (filtered_df['PCT_day_change_pre1'] < -1.7)
-                ].sort_values('PCT_day_change_pre1', ascending=True).head(2)
+                (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False))].sort_values('PCT_day_change_pre1', ascending=True).head(2)
+            filtered_df = filtered_df[
+                            (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                            (
+                                (abs(abs(filtered_df['PCT_change']) - abs(filtered_df['PCT_day_change'])) < 0.7) |
+                                (abs(filtered_df['PCT_day_change']) > 2)
+                            ) &
+                            (abs(filtered_df['PCT_day_change']) < 2) &
+                            (
+                                ((abs(filtered_df['PCT_day_change']) + 3.5) < abs(filtered_df['PCT_day_change_pre1'])) |
+                                (abs(filtered_df['PCT_day_change']) < 1.7)
+                            ) &
+                            ((abs(filtered_df['PCT_day_change']) + 1.3) < abs(filtered_df['PCT_day_change_pre1'])) &
+                            (filtered_df['PCT_day_change_pre2'] > -1) &
+                            (filtered_df['PCT_day_change_pre1'] < -1.7)
+                            ]
         except KeyError as e:
             print("")
         rb.render(st, filtered_df, 'DOJI : sell-breakout', height=200)
@@ -450,6 +470,10 @@ def main():
         try:
             filtered_df = filtered_df[
                 (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                (
+                    (abs(abs(filtered_df['PCT_change']) - abs(filtered_df['PCT_day_change'])) < 0.7) |
+                    (abs(filtered_df['PCT_day_change']) > 2)
+                ) &
                 (abs(filtered_df['PCT_day_change']) < 2) &
                 (
                     ((abs(filtered_df['PCT_day_change']) + 3.5) < abs(filtered_df['PCT_day_change_pre1'])) |
@@ -470,6 +494,10 @@ def main():
         try:
             filtered_df = filtered_df[
                 (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                (
+                    (abs(abs(filtered_df['PCT_change']) - abs(filtered_df['PCT_day_change'])) < 0.7) |
+                    (abs(filtered_df['PCT_day_change']) > 2)
+                ) &
                 (abs(filtered_df['PCT_day_change']) < 2) &
                 (
                     ((abs(filtered_df['PCT_day_change']) + 3.5) < abs(filtered_df['PCT_day_change_pre1'])) |
@@ -487,6 +515,10 @@ def main():
         try:
             filtered_df = filtered_df[
                 (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                (
+                    (abs(abs(filtered_df['PCT_change']) - abs(filtered_df['PCT_day_change'])) < 0.7) |
+                    (abs(filtered_df['PCT_day_change']) > 2)
+                ) &
                 (abs(filtered_df['PCT_day_change']) < 2) &
                 (
                     ((abs(filtered_df['PCT_day_change']) + 3.5) < abs(filtered_df['PCT_day_change_pre1'])) |
@@ -504,6 +536,10 @@ def main():
         try:
             filtered_df = filtered_df[
                 (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                (
+                    (abs(abs(filtered_df['PCT_change']) - abs(filtered_df['PCT_day_change'])) < 0.7) |
+                    (abs(filtered_df['PCT_day_change']) > 2)
+                ) &
                 (abs(filtered_df['PCT_day_change']) < 2) &
                 (
                     ((abs(filtered_df['PCT_day_change']) + 3.5) < abs(filtered_df['PCT_day_change_pre1'])) |
@@ -521,6 +557,10 @@ def main():
         try:
             filtered_df = filtered_df[
                 (~filtered_df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
+                (
+                    (abs(abs(filtered_df['PCT_change']) - abs(filtered_df['PCT_day_change'])) < 0.7) |
+                    (abs(filtered_df['PCT_day_change']) > 2)
+                ) &
                 (abs(filtered_df['PCT_day_change']) < 2) &
                 (
                     ((abs(filtered_df['PCT_day_change']) + 3.5) < abs(filtered_df['PCT_day_change_pre1'])) |
