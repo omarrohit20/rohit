@@ -2004,7 +2004,7 @@ def main():
         # 09:15+09:20+09:25 records >= 3: keep only PCT_day_change > 2.3.
         filtered_df = rb.breakout2_filter_df('Breakout-Siill-2', filtered_df)
         rb.render(st, filtered_df, 'Breakout-Siill-2', height=150)
-    
+
 
     st.divider()
 

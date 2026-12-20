@@ -701,11 +701,115 @@ def is_stale_move_or_tip_headline(title: str) -> bool:
 
 DISCARDED_KIND = "discarded"
 MAX_DISCARDED_STORED = 10
+DISCARD_TYPE_MOVE_OR_TIP = "move_or_tip"
+DISCARD_TYPE_NO_IMPACT = "no_impact"
+
+# Headlines that name the company but carry no price impact -> discarded_news.
+# (label, pattern); the label is stored as discard_reason.
+NO_IMPACT_RULES: tuple[tuple[str, re.Pattern], ...] = (
+    (
+        "investor meet / call",
+        re.compile(
+            r"\b(?:virtual\s+)?(?:investors?|analysts?|institutional\s+investors?)['’]?\s+"
+            r"(?:meet(?:ing)?s?|conference|call|day|presentation|interaction)\b"
+            r"|\b(?:earnings\s+|concall\s+)?call\s+transcripts?\b",
+            re.I,
+        ),
+    ),
+    (
+        "exchange timing / holiday",
+        re.compile(
+            r"\b(?:remain|stay)s?\s+(?:open|closed|shut)\b"
+            r"|\b(?:market|trading|stock\s+exchange)\s+holiday\b"
+            r"|\bspecial\s+(?:live\s+)?trading\s+session\b|\bmuhurat\s+trading\b|\bmock\s+trading\b",
+            re.I,
+        ),
+    ),
+    (
+        "commodity price",
+        re.compile(
+            r"\b(?:gold|silver)\b.{0,30}\b(?:prices?|rates?)\b.{0,20}\btoday\b"
+            r"|\bmcx\s+(?:gold|silver|crude|copper|natural\s+gas)\b"
+            r"|\b(?:gold|silver)\s+rates?\s+in\s+india\b",
+            re.I,
+        ),
+    ),
+    (
+        "chart / breakout list",
+        re.compile(
+            r"\bchart[\s-]?related\b|\bbreakout\s+(?:stocks?|stks?|picks?|candidates?)\b"
+            r"|\btrade\s+spotlight\b|\bhow\s+should\s+you\s+trade\b|\bstocks?\s+to\s+(?:trade|watch)\b"
+            r"|\btechnical\s+(?:picks?|calls?|charts?)\b|\b(?:draws?|attracts?)\b.{0,20}\battention\b",
+            re.I,
+        ),
+    ),
+    (
+        "opinion / listicle",
+        re.compile(
+            r"\breasons?\s+to\s+(?:buy|sell|own|avoid|like)\b|\bshould\s+you\s+buy\b"
+            r"|\bstock\s+should\s+you\b|\bvaluation\s+looks\b|\bstock\s+i\s+prefer\b"
+            r"|\b(?:stock|price)\s+forecasts?\b|\bprice\s+targets?\s*(?:&|and)\s*recommendations\b"
+            r"|\banalyst\s+insights\b|\blatest\s+stock\s+news\b|\bmajor\s+holders\b"
+            r"|\bhow\s+(?:well|much)\b.{0,60}\bdividends?\b|\bhow\b.{0,60}\bperformed\b"
+            r"|\b(?:chairman|founder|ceo|md)\s+recalls\b|\bmanifesting\b",
+            re.I,
+        ),
+    ),
+    (
+        "routine filing / admin",
+        re.compile(
+            r"\b(?:independent\s+director|company\s+secretary|compliance\s+officer|scrutini[sz]er)\b"
+            r"|\bcorrigendum\b|\bnewspaper\s+(?:advertisement|publication)\b|\btrading\s+window\b"
+            r"|\bshare\s+certificates?\b|\bphysical\s+share\s+transfer\b|\besg\s+rating\b"
+            r"|\b(?:goes|go)\s+live\b|\bdigiti[sz]e\b|\bsap\s+ariba\b"
+            r"|\bseeks?\s+(?:an?\s+)?(?:fast[\s-]?track|early|urgent)\s+hearing\b",
+            re.I,
+        ),
+    ),
+    (
+        "foreign listing / other company",
+        re.compile(
+            r"\b(?:TSX|TSXV|NYSE|NASDAQ|Nasdaq|ASX|LSE|OTC|FRA|ETR)\s*:\s*[A-Z]"
+            r"|\b[A-Z][\w-]*\s+(?:Inc|plc|PLC|N\.V)\b"
+            r"|\b(?:[Mm]otley\s+[Ff]ool|kalkine\.ca|Kalkine\s+Media|Globe\s+and\s+Mail|Barchart|"
+            r"Yahoo\s+Finance\s+(?:UK|Australia|Canada)|Benzinga|MarketBeat|Zacks)\b"
+        ),
+    ),
+)
+# A real catalyst in the same headline keeps it scored ("PNB cancels investor
+# meeting for USD 1.5 bn fund raise"). Only for meet / filing / timing rules:
+# opinion, chart lists and foreign listings stay discarded.
+NO_IMPACT_CATALYST_OVERRIDE_RE = re.compile(
+    r"\b(cancel(?:s|led|lation)?|fund[\s-]?rais\w*|qip|ofs|buyback|acqui(?:re|res|red|sition)|"
+    r"merger|demerger|orders?|contract|stake\s+sale|default|fraud|raids?|penalty|"
+    r"resign(?:s|ed|ation)?)\b",
+    re.I,
+)
+_CATALYST_OVERRIDABLE_LABELS = frozenset(
+    {"investor meet / call", "routine filing / admin", "exchange timing / holiday"}
+)
+
+
+def no_impact_reason(title: str) -> str:
+    """'<label>: <matched text>' when the headline carries no price impact, else ''."""
+    title = (title or "").strip()
+    has_catalyst = bool(NO_IMPACT_CATALYST_OVERRIDE_RE.search(title))
+    for label, pattern in NO_IMPACT_RULES:
+        m = pattern.search(title)
+        if m:
+            if has_catalyst and label in _CATALYST_OVERRIDABLE_LABELS:
+                continue
+            return f"{label}: {m.group(0).strip()}"
+    return ""
 
 
 def stale_or_tip_reason(title: str) -> str:
-    """Short reason for a discarded headline ('' when it is not one)."""
+    """Short reason for a discarded headline ('' when it is not one):
+    finished move, stock tip, or no-impact news (``NO_IMPACT_RULES``)."""
     title = (title or "").strip()
+    reason = no_impact_reason(title)
+    if reason:
+        return reason
     m = STALE_OR_TIP_HEADLINE_RE.search(title)
     if m:
         return m.group(0).strip()
@@ -727,6 +831,13 @@ def as_discarded(article: dict) -> dict:
     out["kind"] = DISCARDED_KIND
     out.pop("media_tv", None)
     out["discard_reason"] = out.get("discard_reason") or stale_or_tip_reason(out.get("title") or "")
+    # move_or_tip: finished price move / generic buy-sell call (report shows red ✗);
+    # no_impact: investor meet, foreign listing, opinion, filing, ... (no ✗).
+    title = out.get("title") or ""
+    chart_page = re.search(r"\b(?:tradingview|chartbild)\b", title, re.I)
+    out["discard_type"] = (
+        DISCARD_TYPE_NO_IMPACT if (no_impact_reason(title) or chart_page) else DISCARD_TYPE_MOVE_OR_TIP
+    )
     return out
 
 

@@ -1576,13 +1576,61 @@ def main():
 
 
     st.divider()
+
+    st.text('check 5-10 minutes trend for reversal')
+
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        df = rb.getdf('buy-check-morning-up')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (~df['systemtime'].str.contains('12', case=False, regex=True, na=False))
+            ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'continue buy-check-morning-up', height=200, color='LG')
+    with col2:
+        df = rb.getdf('buy-check-morning-down')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (~df['systemtime'].str.contains('12', case=False, regex=True, na=False))
+            ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'buy-check-morning-down', height=200, color='LG')
+    with col3:
+        df = rb.getdf('sell-check-morning-down')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (~df['systemtime'].str.contains('12', case=False, regex=True, na=False))
+            ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'continue sell-check-morning-down', height=200, color='LG')
+    with col4:
+        df = rb.getdf('sell-check-morning-up')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (~df['systemtime'].str.contains('12', case=False, regex=True, na=False))
+            ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'sell-check-morning-up', height=200, color='LG')
+    st.divider()
+    
+    
+    st.divider()
     st.subheader("Market Reversals Only - reversed GT0.7 or In Green")
     st.text('3-4 day up, may reversal sell after 10:00(Avoid  Buy). Check sell side count after 10:00')
     st.text('3-4 day down, may reversal buy after 10:00(Avoid Sell) Check buy side count after 10:00')
     st.divider()
 
-    col2, col3, col5, col6 = st.columns(4)
-    with col2:
+    col1, col2 = st.columns(2)
+    with col1:
         df = rb.getdf('buy-check-morning-down-breakup-01')
         filtered_df = df
         try:
@@ -1605,28 +1653,7 @@ def main():
         else:
             empty_df = pd.DataFrame(columns=df.columns)
             rb.render(st, empty_df, 'Buy Check Morning Down Breakup 01s', height=200, color='LG')
-    with col3:
-        df = rb.getdf('buy-check-morning-down-breakup-00')
-        filtered_df = df
-        try:
-            filtered_df = df[
-                # (df['forecast_day_PCT10_change'] < 1) &
-                #(df['PCT_day_change'] > -1.5) &
-                # (df['monthLowChange'] > -3) &
-                # ((df['yearLowChange'] < -15) | (df['PCT_day_change_pre2'] < -1)) &
-                # (((df['PCT_day_change_pre1'] > -0.5) & (df['PCT_day_change_pre2'] > -0.5)) | (abs(df['PCT_day_change_pre1']) > 1.5) | (abs(df['PCT_day_change_pre2']) > 1.5)) &
-                # (~df['systemtime'].str.contains('10:3', case=False, regex=True, na=False)) &
-                # (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
-                # (~df['systemtime'].str.contains('10:5', case=False, regex=True, na=False)) &
-                # (~df['systemtime'].str.contains('11:5', case=False, regex=True, na=False)) &
-                (df['highTail'] < 1.5) &
-                (df['lowTail'] < 1.5) &
-                (~df['systemtime'].str.contains('12', case=False, regex=True, na=False))
-            ]
-        except KeyError as e:
-            print("")
-        rb.render(st, filtered_df, 'Buy\Sell Check Morning Down Breakup 00s', height=200, color='LG')
-    with col5:
+    with col2:
         df = rb.getdf('sell-check-morning-up-breakdown-01')
         filtered_df = df
         try:
@@ -1649,29 +1676,9 @@ def main():
         else:
             empty_df = pd.DataFrame(columns=df.columns)
             rb.render(st, empty_df, 'Sell Check Morning Up Breakdown 01s', height=200, color='LG')
-    with col6:
-        df = rb.getdf('sell-check-morning-up-breakdown-00')
-        filtered_df = df
-        try:
-            filtered_df = df[
-                # (df['forecast_day_PCT10_change'] > -1) &
-                # (df['PCT_day_change'] < 1.5) &
-                # (df['monthHighChange'] < 3) &
-                # ((df['yearHighChange'] < -15) | (df['PCT_day_change_pre2'] < -1)) &
-                # (((df['PCT_day_change_pre1'] < 0.5) & (df['PCT_day_change_pre2'] < 0.5)) | (abs(df['PCT_day_change_pre1']) > 1.5) | (abs(df['PCT_day_change_pre2']) > 1.5)) &
-                # (~df['systemtime'].str.contains('10:3', case=False, regex=True, na=False)) &
-                # (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
-                # (~df['systemtime'].str.contains('10:5', case=False, regex=True, na=False)) &
-                # (~df['systemtime'].str.contains('11:5', case=False, regex=True, na=False)) &
-                (df['highTail'] < 1.5) &
-                (df['lowTail'] < 1.5) &
-                (~df['systemtime'].str.contains('12', case=False, regex=True, na=False))
-            ]
-        except KeyError as e:
-            print("")
-        rb.render(st, filtered_df, 'Sell\Buy Check Morning Up Breakdown 00', height=200, color='LG')
 
-    st.text('Ignore Buy high conviction Bearish or today yellow news Bearish, Ignore sell high conviction Bullish or today yellow news Bullish')
+    st.text('Ignore Buy  for high conviction Bearish or today yellow news Bearish, Ignore sell for high conviction Bullish or today yellow news Bullish')
+    st.text('Prefer Buy for forcast_day_PCT10_change > 1 and sell for forcast_day_PCT10_change < -1')
     col1, col2, col3, col4 = st.columns(4)
     with col1:
         df = rb.getdf('breakout-morning-buy-01')

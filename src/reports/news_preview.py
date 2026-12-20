@@ -507,12 +507,42 @@ def has_news_and_sentiment(doc):
     )
 
 
+# No-impact discard labels (scan-news NO_IMPACT_RULES): stored as "<label>: ...".
+# These are discarded but do NOT get the red ✗ icon.
+_NO_IMPACT_DISCARD_LABELS = (
+    "investor meet / call",
+    "exchange timing / holiday",
+    "commodity price",
+    "chart / breakout list",
+    "opinion / listicle",
+    "routine filing / admin",
+    "foreign listing / other company",
+)
+
+
+def is_move_or_tip_discard(item) -> bool:
+    """True for a discarded headline that reports a finished price move or is a
+    generic buy/sell call; False for no-impact discards (investor meet, foreign
+    listing, opinion, filing, ...)."""
+    if not isinstance(item, dict):
+        return False
+    dtype = str(item.get("discard_type") or "").strip().lower()
+    if dtype:
+        return dtype == "move_or_tip"
+    reason = str(item.get("discard_reason") or item.get("reason") or "").strip().lower()
+    if reason in ("tradingview", "chartbild"):  # chart page: not a move or a call
+        return False
+    return not any(reason.startswith(label + ":") for label in _NO_IMPACT_DISCARD_LABELS)
+
+
 def has_discarded_today(doc=None, today=None):
-    """True when a discarded headline (finished move / stock tip) was published after
-    the last traded date's 15:00 cutoff."""
+    """True when a finished-move / generic buy-sell discarded headline was published
+    after the last traded date's 15:00 cutoff (drives the red ✗ icon)."""
     cutoff = today if isinstance(today, datetime) else None
     for it in (doc or {}).get("discarded_news") or []:
-        if isinstance(it, dict) and _icon_recency(it.get("published"), cutoff) == "today":
+        if not is_move_or_tip_discard(it):
+            continue
+        if _icon_recency(it.get("published"), cutoff) == "today":
             return True
     return False
 
@@ -539,6 +569,7 @@ def _trim_articles(items, n=10):
                 "published_date": _fmt_published(published),
                 "published_recency": _published_recency(published),
                 "reason": it.get("discard_reason") or "",
+                "discard_type": it.get("discard_type") or "",
             }
         )
     return out
@@ -589,7 +620,8 @@ def _icon_strip_page(scrips, news_map, height, sort_button_container=None):
         has_analyst = bool(doc) and has_recent_analyst_calls(doc)
         news_recency = company_news_recency(doc) if doc else ""
         analyst_today = bool(doc) and has_recent_analyst_calls(doc, days=0)
-        # Discarded (finished move / tip) after the cutoff: red struck ✗, no background,
+        # Discarded (no impact / finished move / tip) after the cutoff: the usual
+        # bullish/bearish icon, struck through in red with a red ✗, no background,
         # unless company news or an analyst call after the cutoff supersedes it.
         discarded_mark = (
             bool(doc)
@@ -598,8 +630,19 @@ def _icon_strip_page(scrips, news_map, height, sort_button_container=None):
             and not analyst_today
         )
         if discarded_mark:
-            title = f"{esc} · discarded news only (move already happened / stock tip; not scored)"
-            icons.append(f'<div class="nws-ico discarded" data-scrip="{esc}" title="{title}">✗</div>')
+            d_sent = str(doc.get("overall_sentiment") or "").strip().lower()
+            d_cls = " bull" if d_sent == "bullish" else (" bear" if d_sent == "bearish" else "")
+            d_score = ""
+            if d_sent in ("bullish", "bearish") and doc.get("conviction"):
+                d_score = f" · {d_sent.title()} {str(doc.get('conviction')).strip().title()} conviction"
+            title = (
+                f"{esc} · discarded news only (no impact / move already happened / "
+                f"stock tip; not scored){d_score}"
+            )
+            icons.append(
+                f'<div class="nws-ico discarded{d_cls}" data-scrip="{esc}" title="{title}">'
+                f'<span class="g">{news_icon_glyph(doc)}</span><span class="x">✗</span></div>'
+            )
             continue
         if not doc or (not has_news_and_sentiment(doc) and not should_yellow_highlight(doc) and not has_analyst):
             icons.append(f'<div class="nws-ico empty" data-scrip="{esc}"></div>')
@@ -663,8 +706,10 @@ def _icon_strip_page(scrips, news_map, height, sort_button_container=None):
   .nws-ico.recent-grey{{background:{GREY_BG};border-radius:4px;font-weight:700;
     box-shadow:inset 0 0 0 1px #9ca3af;}}
   .nws-ico.recent-grey:hover{{background:#d1d5db;}}
-  .nws-ico.discarded,.nws-ico.discarded:hover{{background:transparent;color:#DC2626;font-weight:700;
-    font-size:13px;text-decoration:line-through;text-decoration-thickness:2px;}}
+  .nws-ico.discarded,.nws-ico.discarded:hover{{background:transparent;}}
+  .nws-ico.discarded .g{{text-decoration:line-through;text-decoration-color:#DC2626;
+    text-decoration-thickness:2px;}}
+  .nws-ico.discarded .x{{color:#DC2626;font-weight:700;margin-left:1px;text-shadow:none;}}
 </style></head>
 <body>
 <div class="pad"></div>
@@ -740,7 +785,7 @@ def _icon_strip_page(scrips, news_map, height, sort_button_container=None):
       + '<strong>Sectoral</strong>' + listHtml(d.sectoral_news, 'No sector news', false)
       + '<strong>Analyst calls</strong>' + listHtml(d.analyst_calls, 'No analyst items', true)
       + (d.discarded_news && d.discarded_news.length
-          ? '<strong style="color:#f87171">Discarded (move already happened / tip; not scored)</strong>'
+          ? '<strong style="color:#f87171">Discarded (no impact / move already happened / tip; not scored)</strong>'
             + listHtml(d.discarded_news, '', true)
           : '');
   }}
