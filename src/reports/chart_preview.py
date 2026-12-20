@@ -7,6 +7,7 @@ import streamlit as st
 from urllib.parse import quote
 
 PROVIDERS = [
+    "TradingCharts",
     "TradingView",
     "Chartink",
     "Moneycontrol",
@@ -16,6 +17,7 @@ PROVIDERS = [
 ]
 
 PROVIDER_TEMPLATES = {
+    "TradingCharts": "https://tradingcharts.co/terminal?symbol={scrip}",
     "TradingView": "https://www.tradingview.com/chart/?symbol=NSE:{scrip}&interval={interval}",
     "Chartink": "https://chartink.com/stocks/{scrip_lower}.html",
     "Moneycontrol": "https://www.moneycontrol.com/india/stockpricequote/{scrip_lower}",
@@ -26,6 +28,7 @@ PROVIDER_TEMPLATES = {
 _SESSION_ENABLED = "chart_preview_enabled"
 _SESSION_PROVIDER = "chart_preview_provider"
 _SESSION_CUSTOM = "chart_preview_custom_url"
+DEFAULT_PROVIDER = "TradingCharts"
 
 # Internal col; header is blank so it looks like the default index
 _INDEX_COL = "_idx"
@@ -58,11 +61,11 @@ def is_enabled():
 
 
 def current_template():
-    provider = st.session_state.get(_SESSION_PROVIDER, "TradingView")
+    provider = st.session_state.get(_SESSION_PROVIDER, DEFAULT_PROVIDER)
     if provider == "Custom":
         tpl = (st.session_state.get(_SESSION_CUSTOM) or "").strip()
-        return tpl or PROVIDER_TEMPLATES["TradingView"]
-    return PROVIDER_TEMPLATES.get(provider, PROVIDER_TEMPLATES["TradingView"])
+        return tpl or PROVIDER_TEMPLATES[DEFAULT_PROVIDER]
+    return PROVIDER_TEMPLATES.get(provider, PROVIDER_TEMPLATES[DEFAULT_PROVIDER])
 
 
 def render_sidebar_controls():
@@ -75,7 +78,7 @@ def render_sidebar_controls():
         help="Click 0, 1, 2, … to open the full chart page in a new tab.",
     )
     if _SESSION_PROVIDER not in st.session_state:
-        st.session_state[_SESSION_PROVIDER] = "TradingView"
+        st.session_state[_SESSION_PROVIDER] = DEFAULT_PROVIDER
     st.sidebar.selectbox(
         "Chart provider",
         PROVIDERS,
@@ -87,7 +90,7 @@ def render_sidebar_controls():
             "Custom page URL",
             value=st.session_state.get(
                 _SESSION_CUSTOM,
-                PROVIDER_TEMPLATES["TradingView"],
+                PROVIDER_TEMPLATES[DEFAULT_PROVIDER],
             ),
             key=_SESSION_CUSTOM,
             help="Use {scrip}, {scrip_lower}, and {interval} placeholders.",

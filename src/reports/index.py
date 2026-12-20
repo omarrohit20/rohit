@@ -70,7 +70,7 @@ def _seed_from_query():
     if "chart_preview_enabled" not in st.session_state:
         st.session_state["chart_preview_enabled"] = _as_bool(_query_get("chart"), True)
     provider = _query_get("provider")
-    _providers = {"TradingView", "Chartink", "Moneycontrol", "Groww", "Trendlyne", "Custom"}
+    _providers = {"TradingCharts", "TradingView", "Chartink", "Moneycontrol", "Groww", "Trendlyne", "Custom"}
     if provider in _providers and "chart_preview_provider" not in st.session_state:
         st.session_state["chart_preview_provider"] = provider
     custom = _query_get("custom")
@@ -91,7 +91,7 @@ def _desired_query():
         "in_process": "1" if st.session_state.get("in_process", True) else "0",
         "chart": "1" if st.session_state.get("chart_preview_enabled", True) else "0",
         "news": "1" if st.session_state.get("news_preview_enabled", True) else "0",
-        "provider": str(st.session_state.get("chart_preview_provider") or "TradingView"),
+        "provider": str(st.session_state.get("chart_preview_provider") or "TradingCharts"),
         "scrip_index": str(st.session_state.get("scrip_index_filter") or "All"),
     }
     custom = st.session_state.get("chart_preview_custom_url")
