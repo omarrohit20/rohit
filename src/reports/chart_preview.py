@@ -143,9 +143,17 @@ def _with_clickable_index(data):
     if hasattr(data, "to_html") and hasattr(data, "data"):
         view = data.copy() if hasattr(data, "copy") else data
         view.data = view.data.copy()
-        if _INDEX_COL in view.data.columns:
+        had_index_col = _INDEX_COL in view.data.columns
+        if had_index_col:
             view.data = view.data.drop(columns=[_INDEX_COL])
         view.data.insert(0, _INDEX_COL, urls)
+        # Styler.format display funcs are keyed by (row, col) position: shift them
+        # one column right so formatted text (e.g. struck rows) stays on its column.
+        funcs = getattr(view, "_display_funcs", None)
+        if funcs and not had_index_col:
+            shifted = {(r, c + 1): f for (r, c), f in list(funcs.items())}
+            funcs.clear()
+            funcs.update(shifted)
         # Styler keeps a snapshot of columns from init; Streamlit re-runs
         # highlighters against data.columns and then looks up this snapshot.
         view.columns = view.data.columns

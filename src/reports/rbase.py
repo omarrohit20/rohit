@@ -2676,6 +2676,109 @@ def _ensure_chart_preview_sidebar():
             raise
 
 
+# ------------------------------------------------ buy_all / sell_all cross rule
+# A scrip in BOTH chartlink.buy_all_processor and sell_all_processor:
+#   - both tables hit it in an opening slot (09:10/09:15/09:20/09:25) -> whole row struck out
+#   - else buy first, sell later -> whole row light green
+#   - else sell first, buy later -> whole row light red
+# Applied on every page/widget right after the base row colour, so every
+# column-specific rule (scrip green/red, mlData pink, f10 rows, ...) still wins.
+_BS_CROSS_BUY = 'buy_all_processor'
+_BS_CROSS_SELL = 'sell_all_processor'
+_BS_CROSS_OPENING = (' 09:10:', ' 09:15:', ' 09:20:', ' 09:25:')
+_BS_CROSS_LIGHT_RED = 'background-color: #FFCDD2'
+_BS_CROSS_LIGHT_GREEN = 'background-color: #C8F7C5'
+_STRIKE = '\u0336'
+
+
+def _first_and_opening(coll_name):
+    """{scrip: earliest systemtime}, {scrips hit in an opening slot}."""
+    first, opening = {}, set()
+    try:
+        for d in dbcl[coll_name].find({}, {'scrip': 1, 'systemtime': 1, '_id': 0}):
+            s = str(d.get('scrip') or '').strip().upper()
+            t = str(d.get('systemtime') or '')
+            if not s:
+                continue
+            if t and (s not in first or t < first[s]):
+                first[s] = t
+            if any(slot in t for slot in _BS_CROSS_OPENING):
+                opening.add(s)
+    except Exception:
+        pass
+    return first, opening
+
+
+def buy_sell_cross_status():
+    """(struck, buy_then_sell, sell_then_buy) scrip sets; TTL-cached."""
+    def _b():
+        b_first, b_open = _first_and_opening(_BS_CROSS_BUY)
+        s_first, s_open = _first_and_opening(_BS_CROSS_SELL)
+        struck = frozenset(b_open & s_open)
+        buy_then_sell, sell_then_buy = set(), set()
+        for s in set(b_first) & set(s_first):
+            if b_first[s] < s_first[s]:
+                buy_then_sell.add(s)
+            elif s_first[s] < b_first[s]:
+                sell_then_buy.add(s)
+        return struck, frozenset(buy_then_sell), frozenset(sell_then_buy)
+    return _lookup(('bs_cross',), _b)
+
+
+def apply_buy_sell_cross_row(row):
+    """Whole-row light green (buy then sell) / light red (sell then buy);
+    nothing when the row is struck out (opening hit in both tables)."""
+    styles = pd.Series('', index=row.index)
+    try:
+        scrip = str(row.get('scrip') or '').strip().upper()
+        if not scrip:
+            return styles
+        struck, buy_then_sell, sell_then_buy = buy_sell_cross_status()
+        if scrip in struck:
+            return styles  # strike-out takes priority over the order colour
+        if scrip in buy_then_sell:
+            styles[:] = _BS_CROSS_LIGHT_GREEN
+        elif scrip in sell_then_buy:
+            styles[:] = _BS_CROSS_LIGHT_RED
+    except Exception:
+        pass
+    return styles
+
+
+def _strike_text(value):
+    """Display text with every character struck through (st.dataframe ignores
+    CSS text-decoration, so the strike is drawn with U+0336)."""
+    if value is None:
+        return ''
+    try:
+        if pd.isna(value):
+            return ''
+    except (TypeError, ValueError):
+        pass
+    if isinstance(value, float):
+        text = f"{value:.2f}"
+    else:
+        text = str(value)
+    return ''.join(ch + _STRIKE for ch in text)
+
+
+def apply_buy_sell_cross(df_styled, df):
+    """Add the buy_all/sell_all cross rule to a Styler: row colour + struck rows."""
+    try:
+        if df is None or df.empty or 'scrip' not in df.columns:
+            return df_styled
+        df_styled = df_styled.apply(apply_buy_sell_cross_row, axis=1)
+        struck, _, _ = buy_sell_cross_status()
+        if struck:
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            rows = df.index[keys.isin(struck)]
+            if len(rows):
+                df_styled = df_styled.format(_strike_text, subset=pd.IndexSlice[rows, :])
+    except Exception as e:
+        print(f"buy/sell cross rule skipped: {e}")
+    return df_styled
+
+
 def render(st, df, name, height=110, color='NA', column_order=column_order_default, column_conf=column_config_default, renderml=False, renderf10buy=False, renderf10sell=False, f10=0, renderf10buy00=False, renderf10sell00=False, renderf10buy01=False, renderf10sell01=False, applyBreakOut=False, dontapplybreakout=False, noColourFilter=False):
     _ensure_chart_preview_sidebar()
     caller = inspect.currentframe().f_back
@@ -2708,6 +2811,8 @@ def render(st, df, name, height=110, color='NA', column_order=column_order_defau
 
     if renderml:
         df_styled = highlight_category_row(df, color=color)
+        # buy_all/sell_all cross: before column rules so they keep priority.
+        df_styled = apply_buy_sell_cross(df_styled, df)
         # Check-News light green/pink scrip + pink mlData: every page.
         if (noColourFilter == False) and (dontapplybreakout != True):
             df_styled = df_styled.apply(apply_breakout_highlight, axis=1)
@@ -2719,7 +2824,9 @@ def render(st, df, name, height=110, color='NA', column_order=column_order_defau
         _news_preview.display_dataframe(st, df, height=height, column_order=column_order, column_config=column_conf, use_container_width=True, news_widget_id=news_widget_id)
     else:
         df_styled = highlight_category_row(df, color=color)
-        
+        # buy_all/sell_all cross: before column rules so they keep priority.
+        df_styled = apply_buy_sell_cross(df_styled, df)
+
         if renderf10buy:
             df_styled = df_styled.apply(apply_f10_buy, axis=1)
         elif renderf10sell:
@@ -2823,6 +2930,7 @@ def render_sandlterm_data(st, df, name, height=200, color='NA', column_order=col
         df_styled = highlight_sandlterm_row(df)
     else:
         df_styled = highlight_category_row(df, color=color)
+    df_styled = apply_buy_sell_cross(df_styled, df)
     st.write("********"+ name + "********")
     # Prefer configured order for known columns, then append any remaining df columns
     df_cols = [c for c in df.columns if c != '_id']
