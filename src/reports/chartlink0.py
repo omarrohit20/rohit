@@ -1635,8 +1635,7 @@ def main():
         filtered_df = df
         try:
             filtered_df = df[
-                #(df['forecast_day_PCT10_change'] < 1) &
-                #(df['PCT_day_change'] > -1.5) &
+               ((df['forecast_day_PCT10_change'] > 1) | (df['PCT_day_change'] > -1.5)) &
                 (df['monthLowChange'] > -3) &
                 ((df['yearLowChange'] > 15) | (df['PCT_day_change_pre2'] > 1)) &
                 ((abs(df['PCT_day_change']) > 1.1) | (abs(df['PCT_day_change_pre1']) > 1.1) | (abs(df['PCT_day_change_pre2']) > 1.1)) &
@@ -1648,7 +1647,7 @@ def main():
             ]
         except KeyError as e:
             print("")
-        if rb.len_ok(len(filtered_df) >= 3):
+        if rb.len_ok(len(filtered_df) >= 1):
             rb.render(st, filtered_df, 'Buy Check Morning Down Breakup 01s', height=200, color='LG')
         else:
             empty_df = pd.DataFrame(columns=df.columns)
@@ -1658,8 +1657,7 @@ def main():
         filtered_df = df
         try:
             filtered_df = df[
-                # (df['forecast_day_PCT10_change'] > -1) &
-                #(df['PCT_day_change'] < 1.5) &
+                ((df['forecast_day_PCT10_change'] <-1) | (df['PCT_day_change'] < 1.5)) &
                 (df['monthHighChange'] < 3) &
                 ((df['yearHighChange'] < -15) | (df['PCT_day_change_pre2'] < -1)) &
                 ((abs(df['PCT_day_change']) > 1.1) | (abs(df['PCT_day_change_pre1']) > 1.1) | (abs(df['PCT_day_change_pre2']) > 1.1)) &
@@ -1671,7 +1669,7 @@ def main():
             ]
         except KeyError as e:
             print("")
-        if rb.len_ok(len(filtered_df) >= 3):
+        if rb.len_ok(len(filtered_df) >= 1):
             rb.render(st, filtered_df, 'Sell Check Morning Up Breakdown 01s', height=200, color='LG')
         else:
             empty_df = pd.DataFrame(columns=df.columns)

@@ -2298,8 +2298,8 @@ _BREAKOUT2_OPENING_SLOTS = (' 09:15:', ' 09:20:', ' 09:25:')
 _BREAKOUT2_OPENING_SLOTS1 = (' 09:20:', ' 09:25:', ' 09:30:')
 _BREAKOUT2_OPENING_MIN = 3
 _BREAKOUT2_PCT_RULE = {
-    'Breakout-Beey-2': {'$lt': -2, '$gt': -4.5},
-    'Breakout-Siill-2': {'$gt': 2, '$lt': 4.5},
+    'Breakout-Beey-2': {'$lt': -2, '$gt': -4},
+    'Breakout-Siill-2': {'$gt': 2, '$lt': 4},
 }
 _BREAKOUT2_PCT_OPS = {
     '$lt': lambda s, v: s < v,

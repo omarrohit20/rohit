@@ -1947,6 +1947,7 @@ def main():
                 filtered_df = df[
                     # (keys.isin(bullish)) &
                     # (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
+                    (df['PCT_day_change_pre2'] > -1) &
                     (~df['systemtime'].str.contains('12:', case=False, regex=True, na=False))
                 ]
             except KeyError as e:
@@ -1964,6 +1965,7 @@ def main():
             filtered_df = df[
                 # (keys.isin(bullish)) &
                 # (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
+                (df['PCT_day_change_pre2'] > -1) &
                 (~df['systemtime'].str.contains('12:', case=False, regex=True, na=False))
             ]
         except KeyError as e:
@@ -1980,6 +1982,7 @@ def main():
                 filtered_df = df[
                     # (keys.isin(bearish)) &
                     # (df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
+                    (df['PCT_day_change_pre2'] < 1) &
                     (~df['systemtime'].str.contains('12:', case=False, regex=True, na=False))
                 ]
             except KeyError as e:
@@ -1997,6 +2000,7 @@ def main():
             filtered_df = df[
                 # (keys.isin(bearish)) &
                 # (df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
+                (df['PCT_day_change_pre2'] < 1) &
                 (~df['systemtime'].str.contains('12:', case=False, regex=True, na=False))
             ]
         except KeyError as e:

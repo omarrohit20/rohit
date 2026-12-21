@@ -1190,7 +1190,7 @@ def main():
             filtered_df = df[
                 #(df['lowTail'] >= 1) &
                 (abs(df['monthHighChange']) < abs(df['monthLowChange'])) &
-                (df['PCT_day_change_pre1'] >= 1.5) &
+                (df['PCT_day_change_pre1'] >= 2.5) &
                 (df['PCT_day_change_pre1'] <= 4) &
                 (df['PCT_day_change_pre2'] <= -1) &
                 (df['PCT_day_change_pre2'] >= -4) &
@@ -1211,7 +1211,7 @@ def main():
                 (df['PCT_day_change_pre2'] <= 1) &
                 (df['PCT_day_change_pre2'] > -0.5) &
                 (df['lowTail'] < 0.75) &
-                (df['PCT_day_change_pre1'] >= 1.5) &
+                (df['PCT_day_change_pre1'] >= 2.5) &
                 (df['PCT_day_change_pre1'] <= 3.5) &
                 (df['week2HighChange'] >= -2) &
                 (df['week2HighChange'] <= 5) &
@@ -1230,7 +1230,7 @@ def main():
                 #(df['highTail'] >= 1) &
                 (abs(df['monthHighChange']) > abs(df['monthLowChange'])) &
                 (df['PCT_day_change_pre1'] >= -4) &
-                (df['PCT_day_change_pre1'] <= -1.5) &
+                (df['PCT_day_change_pre1'] <= -2.5) &
                 (df['PCT_day_change_pre2'] <= 4) &
                 (df['PCT_day_change_pre2'] >= 1) &
                 (df['PCT_day_change'] >= -0.7) &
@@ -1251,7 +1251,7 @@ def main():
                 (df['PCT_day_change_pre2'] <= 0.5) &
                 (df['highTail'] < 0.75) &
                 (df['PCT_day_change_pre1'] >= -3.5) &
-                (df['PCT_day_change_pre1'] <= -1) &
+                (df['PCT_day_change_pre1'] <= -2.5) &
                 (df['week2LowChange'] >= -5) &
                 (df['week2LowChange'] <= 2) &
                 (df['monthHighChange'] > -10) &
