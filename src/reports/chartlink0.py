@@ -1578,6 +1578,8 @@ def main():
     st.divider()
 
     st.text('check 5-10 minutes trend for reversal')
+    st.text('buy-check-morning-down : highTail > 2 may Sell, lowTail > 2 may Buy')
+    st.text('sell-check-morning-up : highTail > 2 may Sell, lowTail > 2 may Buy')
 
     col1, col2, col3, col4 = st.columns(4)
     with col1:
@@ -1640,6 +1642,7 @@ def main():
                 ((df['yearLowChange'] > 15) | (df['PCT_day_change_pre2'] > 1)) &
                 ((abs(df['PCT_day_change']) > 1.1) | (abs(df['PCT_day_change_pre1']) > 1.1) | (abs(df['PCT_day_change_pre2']) > 1.1)) &
                 (((df['PCT_day_change_pre1'] > -0.5) & (df['PCT_day_change_pre2'] > -0.5)) | (abs(df['PCT_day_change_pre1']) > 1.5) | (abs(df['PCT_day_change_pre2']) > 1.5)) &
+                (df['highTail'] < 1.3) &
                 # (~df['systemtime'].str.contains('10:3', case=False, regex=True, na=False)) &
                 # (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('11:5', case=False, regex=True, na=False)) &
@@ -1662,6 +1665,7 @@ def main():
                 ((df['yearHighChange'] < -15) | (df['PCT_day_change_pre2'] < -1)) &
                 ((abs(df['PCT_day_change']) > 1.1) | (abs(df['PCT_day_change_pre1']) > 1.1) | (abs(df['PCT_day_change_pre2']) > 1.1)) &
                 (((df['PCT_day_change_pre1'] < 0.5) & (df['PCT_day_change_pre2'] < 0.5)) | (abs(df['PCT_day_change_pre1']) > 1.5) | (abs(df['PCT_day_change_pre2']) > 1.5)) &
+                (df['lowTail'] < 1.3) &
                 # (~df['systemtime'].str.contains('10:3', case=False, regex=True, na=False)) &
                 # (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('11:5', case=False, regex=True, na=False)) &
@@ -1676,7 +1680,6 @@ def main():
             rb.render(st, empty_df, 'Sell Check Morning Up Breakdown 01s', height=200, color='LG')
 
     st.text('Ignore Buy  for high conviction Bearish or today yellow news Bearish, Ignore sell for high conviction Bullish or today yellow news Bullish')
-    st.text('Prefer Buy for forcast_day_PCT10_change > 1 and sell for forcast_day_PCT10_change < -1')
     col1, col2, col3, col4 = st.columns(4)
     with col1:
         df = rb.getdf('breakout-morning-buy-01')
@@ -1859,7 +1862,8 @@ def main():
             print("")
         rb.render(st, filtered_df, 'breakout-morning-sell-02', height=200, color='LG')
 
-
+    st.text('Ignore Buy  for high conviction Bearish or today yellow news Bearish, Ignore sell for high conviction Bullish or today yellow news Bullish')
+    st.text('Prefer Buy for forcast_day_PCT10_change > 1 and sell for forcast_day_PCT10_change < -1')
     col1, col2, col3, col4 = st.columns(4)
     with col1:
         df = rb.getdf('breakout-morning-buy-01')
