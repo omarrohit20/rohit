@@ -607,6 +607,28 @@ def _public_doc(doc: dict) -> dict:
     }
 
 
+def is_grey_icon(doc):
+    """True when the news icon shows the grey background (same rules as _icon_strip_page):
+    company news yesterday or an analyst call in the last 2 days, nothing today, not discarded."""
+    if not doc:
+        return False
+    news_recency = company_news_recency(doc)
+    analyst_today = has_recent_analyst_calls(doc, days=0)
+    if has_discarded_today(doc) and news_recency != "today" and not analyst_today:
+        return False
+    has_analyst = has_recent_analyst_calls(doc)
+    if not has_news_and_sentiment(doc) and not should_yellow_highlight(doc) and not has_analyst:
+        return False
+    if news_recency == "today" or analyst_today:
+        return False
+    return news_recency == "yesterday" or has_analyst
+
+
+def grey_icon_scrips():
+    """Upper-case scrips whose news icon currently has the grey background."""
+    return {scrip for scrip, doc in load_news_map().items() if is_grey_icon(doc)}
+
+
 def _icon_strip_page(scrips, news_map, height, sort_button_container=None):
     icons = []
     for scrip in scrips:

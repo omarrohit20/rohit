@@ -806,6 +806,8 @@ def main():
             bearish = rb.news_sentiment_scrips('Bearish')
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                ((df['PCT_day_change_pre1']) > -1.5) &
+                ((df['PCT_day_change_pre2']) > -1.5) &
                 (((df['PCT_day_change_pre1']) > 0)|((df['PCT_day_change_pre1']) > -0.5)|((abs(df['PCT_day_change_pre2']) > 2))) &
                 ((abs(df['PCT_day_change_pre1']) < 1.5)|((abs(df['PCT_day_change_pre2']) < 1.5))) &
                 ((keys.isin(bullish)) | (keys.isin(bearish)) | (df['PCT_day_change'] < 1) ) &
@@ -832,6 +834,8 @@ def main():
             bullish = rb.news_sentiment_scrips('Bullish')
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                ((df['PCT_day_change_pre1']) > -1.5) &
+                ((df['PCT_day_change_pre2']) > -1.5) &
                 (((df['PCT_day_change_pre1']) > 0)|((df['PCT_day_change_pre1']) > -0.5)|((abs(df['PCT_day_change_pre2']) > 2))) &
                 ((abs(df['PCT_day_change_pre1']) < 1.5)|((abs(df['PCT_day_change_pre2']) < 1.5))) &
                 (abs(df['month3HighChange']) > 1) &
@@ -883,6 +887,8 @@ def main():
             bearish = rb.news_sentiment_scrips('Bearish')
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                ((df['PCT_day_change_pre1']) < 1.5) &
+                ((df['PCT_day_change_pre2']) < 1.5) &
                 (((df['PCT_day_change_pre1']) < 0)|((df['PCT_day_change_pre1']) < 0.5)|((abs(df['PCT_day_change_pre2']) > 2))) &
                 ((abs(df['PCT_day_change_pre1']) < 1.5)|((abs(df['PCT_day_change_pre2']) < 1.5))) &
                 ((keys.isin(bullish)) | (keys.isin(bearish)) | (df['PCT_day_change'] > -1) ) &
@@ -910,6 +916,8 @@ def main():
             bearish = rb.news_sentiment_scrips('Bearish')
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                ((df['PCT_day_change_pre1']) < 1.5) &
+                ((df['PCT_day_change_pre2']) < 1.5) &
                 (((df['PCT_day_change_pre1']) < 0)|((df['PCT_day_change_pre1']) < 0.5)|((abs(df['PCT_day_change_pre2']) > 2))) &
                 ((abs(df['PCT_day_change_pre1']) < 1.5)|((abs(df['PCT_day_change_pre2']) < 1.5))) &
                 (abs(df['month3LowChange']) > 1) &
@@ -961,6 +969,8 @@ def main():
             bearish = rb.news_sentiment_scrips('Bearish')
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                ((df['PCT_day_change_pre1']) > -1.5) &
+                ((df['PCT_day_change_pre2']) > -1.5) &
                 (((df['PCT_day_change_pre1']) > 0)|((df['PCT_day_change_pre1']) > -0.5)|((abs(df['PCT_day_change_pre2']) > 2))) &
                 ((abs(df['PCT_day_change_pre1']) < 1.5)|((abs(df['PCT_day_change_pre2']) < 1.5))) &
                 ((keys.isin(bullish)) | (keys.isin(bearish)) | (df['PCT_day_change'] < 1) ) &
@@ -980,6 +990,8 @@ def main():
             bullish = rb.news_sentiment_scrips('Bullish')
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                ((df['PCT_day_change_pre1']) > -1.5) &
+                ((df['PCT_day_change_pre2']) > -1.5) &
                 (((df['PCT_day_change_pre1']) > 0)|((df['PCT_day_change_pre1']) > -0.5)|((abs(df['PCT_day_change_pre2']) > 2))) &
                 ((abs(df['PCT_day_change_pre1']) < 1.5)|((abs(df['PCT_day_change_pre2']) < 1.5))) &
                 (abs(df['month3HighChange']) > 1) &
@@ -1024,6 +1036,8 @@ def main():
             bearish = rb.news_sentiment_scrips('Bearish')
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                ((df['PCT_day_change_pre1']) < 1.5) &
+                ((df['PCT_day_change_pre2']) < 1.5) &
                 (((df['PCT_day_change_pre1']) < 0)|((df['PCT_day_change_pre1']) < 0.5)|((abs(df['PCT_day_change_pre2']) > 2))) &
                 ((abs(df['PCT_day_change_pre1']) < 1.5)|((abs(df['PCT_day_change_pre2']) < 1.5))) &
                 ((keys.isin(bullish)) | (keys.isin(bearish)) | (df['PCT_day_change'] > -1) ) &
@@ -1044,6 +1058,8 @@ def main():
             bearish = rb.news_sentiment_scrips('Bearish')
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                ((df['PCT_day_change_pre1']) < 1.5) &
+                ((df['PCT_day_change_pre2']) < 1.5) &
                 (((df['PCT_day_change_pre1']) < 0)|((df['PCT_day_change_pre1']) < 0.5)|((abs(df['PCT_day_change_pre2']) > 2))) &
                 ((abs(df['PCT_day_change_pre1']) < 1.5)|((abs(df['PCT_day_change_pre2']) < 1.5))) &
                 (abs(df['month3LowChange']) > 1) &
@@ -1059,7 +1075,7 @@ def main():
             pass
         rb.render(st, _empty_if_first_at_10(filtered_df), 'Crossed Day Lows', height=200, renderf10sell00=True)
 
-    
+
     st.divider()
     st.subheader("week2lh-not-reached")
     st.divider()
@@ -1335,6 +1351,7 @@ def main():
             bullish = rb.news_sentiment_scrips('Bullish')
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                (abs(df['PCT_day_change']) > 0.5) &
                 (abs(df['month3HighChange']) > 1) &
                 ((abs(df['PCT_day_change_pre1']) < 1.5)|((abs(df['PCT_day_change_pre2']) < 1.5))) &
                 (keys.isin(bullish))
@@ -1390,6 +1407,7 @@ def main():
             bearish = rb.news_sentiment_scrips('Bearish')
             keys = df['scrip'].astype(str).str.strip().str.upper()
             filtered_df = df[
+                (abs(df['PCT_day_change']) > 0.5) &
                 (abs(df['month3LowChange']) > 1) &
                 ((abs(df['PCT_day_change_pre1']) < 1.5)|((abs(df['PCT_day_change_pre2']) < 1.5))) &
                 (keys.isin(bearish))
@@ -1947,6 +1965,7 @@ def main():
                 filtered_df = df[
                     # (keys.isin(bullish)) &
                     # (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
+                    ((abs(df['PCT_day_change']) > 0.5)) &
                     (df['PCT_day_change_pre2'] > -1) &
                     (~df['systemtime'].str.contains('12:', case=False, regex=True, na=False))
                 ]
@@ -1965,6 +1984,7 @@ def main():
             filtered_df = df[
                 # (keys.isin(bullish)) &
                 # (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
+                ((abs(df['PCT_day_change']) > 0.5)) &
                 (df['PCT_day_change_pre2'] > -1) &
                 (~df['systemtime'].str.contains('12:', case=False, regex=True, na=False))
             ]
@@ -1982,6 +2002,7 @@ def main():
                 filtered_df = df[
                     # (keys.isin(bearish)) &
                     # (df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
+                    ((abs(df['PCT_day_change']) > 0.5)) &
                     (df['PCT_day_change_pre2'] < 1) &
                     (~df['systemtime'].str.contains('12:', case=False, regex=True, na=False))
                 ]
@@ -2000,6 +2021,7 @@ def main():
             filtered_df = df[
                 # (keys.isin(bearish)) &
                 # (df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
+                ((abs(df['PCT_day_change']) > 0.5)) &
                 (df['PCT_day_change_pre2'] < 1) &
                 (~df['systemtime'].str.contains('12:', case=False, regex=True, na=False))
             ]
@@ -2282,6 +2304,24 @@ def main():
             print("")
         rb.render(st, filtered_df, 'MorningVolumeBreakoutSells + NearMonthHigh', dontapplybreakout=True, color='LG', height=150)
 
+
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        df = rb.getdf('buy-morning-volume-breakout(Check-News)')
+        df
+        rb.render(st, filtered_df, 'buy-morning-volume-breakout(Check-News)', height=150)   
+    with col2:
+        df = rb.getdf('Breakout-Beey-2')
+        filtered_df = df
+        rb.render(st, filtered_df, 'Breakout-Beey-2', height=150)
+    with col3:
+        df = rb.getdf('sell-morning-volume-breakout(Check-News)')
+        filtered_df = df
+        rb.render(st, filtered_df, 'sell-morning-volume-breakout(Check-News)', height=150)
+    with col4:
+        df = rb.getdf('Breakout-Siill-2')
+        filtered_df = df
+        rb.render(st, filtered_df, 'Breakout-Siill-2', height=150)
 
     
     col0, col1, col2, col3, col4, col5 = st.columns(6)

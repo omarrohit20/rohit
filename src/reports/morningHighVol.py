@@ -149,6 +149,167 @@ def main():
     st.text('First in Buy and then reported in Sell continue SELL its breakdown, First in Sell and then reported in Buy continue BUY its breakout')
     st.text('Buy reported opened below -0.5 last day close may breakout, Sell reported opened above +0.5 last day close may breakdown')
         
+    # Grey news icon: company news yesterday or analyst call in last 2 days (nothing today).
+    import news_preview as _np
+    grey_icon_news = _np.grey_icon_scrips()
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        df = rb.getdf('buy-breakout')
+        expected_columns = list(set(df.columns))
+        empty_df = pd.DataFrame(columns=expected_columns)
+        filtered_df = df
+        try:
+            bullish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bullish', 'High')
+            bearish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bearish', 'High')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                (keys.isin(bullish_high_scan_news)) &
+                (keys.isin(grey_icon_news))
+            ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'buy-breakout', color='LG', height=150)   
+    with col2:
+        df = rb.getdf('morning-volume-breakout-buy')
+        expected_columns = list(set(df.columns))
+        empty_df = pd.DataFrame(columns=expected_columns)
+        filtered_df = df
+        try:
+            bullish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bullish', 'High')
+            bearish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bearish', 'High')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                (keys.isin(bullish_high_scan_news)) &
+                (keys.isin(grey_icon_news))
+            ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'morning-volume-breakout-buy', color='LG', height=150)
+    with col3:
+        df = rb.getdf('sell-breakout')
+        expected_columns = list(set(df.columns))
+        empty_df = pd.DataFrame(columns=expected_columns)
+        filtered_df = df
+        try:
+            bullish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bullish', 'High')
+            bearish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bearish', 'High')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                (keys.isin(bearish_high_scan_news)) &
+                (keys.isin(grey_icon_news))
+            ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'sell-breakout', color='LG', height=150)
+    with col4:
+        df = rb.getdf('morning-volume-breakout-sell')
+        expected_columns = list(set(df.columns))
+        empty_df = pd.DataFrame(columns=expected_columns)
+        filtered_df = df
+        try:
+            bullish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bullish', 'High')
+            bearish_high_scan_news = rb.news_scrips_by_sentiment_conviction('Bearish', 'High')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                (keys.isin(bearish_high_scan_news)) &
+                (keys.isin(grey_icon_news))
+            ]
+        except KeyError as e:
+            print("")
+        rb.render(st, filtered_df, 'morning-volume-breakout-sell', color='LG', height=150)
+
+    col0, col1, col2, col3, col4, col5 = st.columns(6)
+    with col0:
+        df = rb.getdf('supertrend-morning-buy')
+        filtered_df = df
+        try:
+            bullish = rb.news_sentiment_scrips('Bullish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                (df['PCT_day_change_pre1'] < 3) &
+                (df['PCT_day_change_pre2'] < 3) &
+                keys.isin(bullish) &
+                keys.isin(grey_icon_news)
+                ]
+        except KeyError as e:
+            pass
+        rb.render(st, filtered_df, 'Supertrend Morning Buy', color='LG', height=200, renderf10buy00=True)
+    with col1:
+        df = rb.getdf('09_30:checkChartBuy/Sell-morningDown(LastDaybeforeGT0-OR-MidacpCrossedMorningHigh)')
+        filtered_df = df
+        try:
+            bullish = rb.news_sentiment_scrips('Bullish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                (df['PCT_day_change_pre1'] < 3) &
+                (df['PCT_day_change_pre2'] < 3) &
+                keys.isin(bullish) &
+                keys.isin(grey_icon_news)
+                ]
+        except KeyError as e:
+            pass
+        rb.render(st, filtered_df, 'Crossed 2 Day Highs', height=200, renderf10buy00=True)
+    with col2:
+        df = rb.getdf('crossed-day-high')
+        filtered_df = df
+        try:
+            bullish = rb.news_sentiment_scrips('Bullish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                (df['PCT_day_change_pre1'] < 3) &
+                (df['PCT_day_change_pre2'] < 3) &
+                keys.isin(bullish) &
+                keys.isin(grey_icon_news)
+                ]
+        except KeyError as e:
+            pass
+        rb.render(st, filtered_df, 'Crossed Day Highs', height=200, renderf10buy00=True)
+    with col3:
+        df = rb.getdf('supertrend-morning-sell')
+        filtered_df = df
+        try:
+            bearish = rb.news_sentiment_scrips('Bearish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                (df['PCT_day_change_pre1'] > -3) &
+                (df['PCT_day_change_pre2'] > -3) &
+                keys.isin(bearish) &
+                keys.isin(grey_icon_news)
+                ]
+        except KeyError as e:
+            pass
+        rb.render(st, filtered_df, 'Supertrend Morning Sell', color='LG', height=200, renderf10sell00=True)
+    with col4:
+        df = rb.getdf('09_30:checkChartSell/Buy-morningup(LastDaybeforeLT0-OR-MidacpCrossedMorningLow)')
+        filtered_df = df
+        try:
+            bearish = rb.news_sentiment_scrips('Bearish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                (df['PCT_day_change_pre1'] > -3) &
+                (df['PCT_day_change_pre2'] > -3) &
+                keys.isin(bearish) &
+                keys.isin(grey_icon_news)
+                ]
+        except KeyError as e:
+            pass
+        rb.render(st, filtered_df, 'Crossed 2 Day Lows', height=200, renderf10sell00=True)
+    with col5:
+        df = rb.getdf('crossed-day-low')
+        filtered_df = df
+        try:
+            bearish = rb.news_sentiment_scrips('Bearish')
+            keys = df['scrip'].astype(str).str.strip().str.upper()
+            filtered_df = df[
+                (df['PCT_day_change_pre1'] > -3) &
+                (df['PCT_day_change_pre2'] > -3) &
+                keys.isin(bearish) &
+                keys.isin(grey_icon_news)
+                ]
+        except KeyError as e:
+            pass
+        rb.render(st, filtered_df, 'Crossed Day Lows', height=200, renderf10sell00=True)
+    
     col1, col2, col3, col4 = st.columns(4)
     with col1:
         df = rb.getdf('buy-breakout')
