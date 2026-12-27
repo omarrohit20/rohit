@@ -1,9 +1,0 @@
-playwright
-beautifulsoup4
-requests
-python-dateutil
-groq
-pymongo
-streamlit
-plotly
-pandas
