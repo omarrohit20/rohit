@@ -2579,6 +2579,7 @@ def main():
                 (df['PCT_day_change'] > 0) &
                 (df['PCT_day_change_pre1'] < 3) &
                 (df['PCT_day_change_pre2'] < 0) &
+                (df['PCT_day_change_pre2'] > -2) &
                 #(~df['systemtime'].str.contains('09:4', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('09:5', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
@@ -2596,6 +2597,7 @@ def main():
                 (df['PCT_day_change'] > 0) &
                 (df['PCT_day_change_pre1'] < 3) &
                 (df['PCT_day_change_pre2'] < 0) &
+                (df['PCT_day_change_pre2'] > -2) &
                 #(~df['systemtime'].str.contains('09:4', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('09:5', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
@@ -2627,6 +2629,7 @@ def main():
                 (df['PCT_day_change'] < 0) &
                 (df['PCT_day_change_pre1'] > -3) &
                 (df['PCT_day_change_pre2'] > 0) &
+                (df['PCT_day_change_pre2'] < 2) &
                 #(~df['systemtime'].str.contains('09:4', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('09:5', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
@@ -2644,6 +2647,7 @@ def main():
                 (df['PCT_day_change'] < 0) &
                 (df['PCT_day_change_pre1'] > -3) &
                 (df['PCT_day_change_pre2'] > 0) &
+                (df['PCT_day_change_pre2'] < 2) &    
                 #(~df['systemtime'].str.contains('09:4', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('09:5', case=False, regex=True, na=False)) &
                 (~df['systemtime'].str.contains('10:', case=False, regex=True, na=False)) &
@@ -2653,6 +2657,183 @@ def main():
             pass
         rb.render(st, filtered_df, 'Crossed Day Lows', height=200, renderf10sell00=True)
 
+
+    col0, col1, col2, col3, col4, col5 = st.columns(6)
+    with col0:
+        df = rb.getdf('supertrend-morning-buy').head(1)
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (
+                    (
+                        (df['PCT_day_change_pre1'] > -0.7) & 
+                        (df['PCT_day_change_pre1'] < 0.7) &
+                        (df['PCT_change'] > 0.7) & 
+                        (df['PCT_change'] < 3) &
+                        (df['PCT_day_change'] > 1.3) & 
+                        (df['PCT_day_change'] < 2)
+                     ) |
+                    (
+                        (df['PCT_day_change_pre1'] > 1.3) & 
+                        (df['PCT_day_change_pre1'] < 2) &
+                        (df['PCT_change'] > -0.7) & 
+                        (df['PCT_change'] < 0.7) &
+                        (df['PCT_day_change'] > -0.7) & 
+                        (df['PCT_day_change'] < 0.7)
+                     )
+                 ) &
+                (df['PCT_day_change_pre2'] < 0.7) &
+                (df['PCT_day_change_pre2'] > -0.7)
+                ]
+        except KeyError as e:
+            pass
+        rb.render(st, filtered_df, 'Supertrend Morning Buy', height=200, renderf10buy00=True)
+    with col1:
+        df = rb.getdf('09_30:checkChartBuy/Sell-morningDown(LastDaybeforeGT0-OR-MidacpCrossedMorningHigh)')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (
+                    (
+                        (df['PCT_day_change_pre1'] > -0.7) & 
+                        (df['PCT_day_change_pre1'] < 0.7) &
+                        (df['PCT_change'] > 0.7) & 
+                        (df['PCT_change'] < 3) &
+                        (df['PCT_day_change'] > 1.3) & 
+                        (df['PCT_day_change'] < 2)
+                     ) |
+                    (
+                        (df['PCT_day_change_pre1'] > 1.3) & 
+                        (df['PCT_day_change_pre1'] < 2) &
+                        (df['PCT_change'] > -0.7) & 
+                        (df['PCT_change'] < 0.7) &
+                        (df['PCT_day_change'] > -0.7) & 
+                        (df['PCT_day_change'] < 0.7)
+                     )
+                 ) &
+                (df['PCT_day_change_pre2'] < 0.7) &
+                (df['PCT_day_change_pre2'] > -0.7)
+                ]
+        except KeyError as e:
+            pass
+        rb.render(st, filtered_df, 'Crossed 2 Day Highs', height=200, renderf10buy00=True)
+    with col2:
+        df = rb.getdf('crossed-day-high')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (
+                    (
+                        (df['PCT_day_change_pre1'] > -0.7) & 
+                        (df['PCT_day_change_pre1'] < 0.7) &
+                        (df['PCT_change'] > 0.7) & 
+                        (df['PCT_change'] < 3) &
+                        (df['PCT_day_change'] > 1.3) & 
+                        (df['PCT_day_change'] < 2)
+                     ) |
+                    (
+                        (df['PCT_day_change_pre1'] > 1.3) & 
+                        (df['PCT_day_change_pre1'] < 2) &
+                        (df['PCT_change'] > -0.7) & 
+                        (df['PCT_change'] < 0.7) &
+                        (df['PCT_day_change'] > -0.7) & 
+                        (df['PCT_day_change'] < 0.7)
+                     )
+                 ) &
+                (df['PCT_day_change_pre2'] < 0.7) &
+                (df['PCT_day_change_pre2'] > -0.7)
+                ]
+        except KeyError as e:
+            pass
+        rb.render(st, filtered_df, 'Crossed Day Highs', height=200, renderf10buy00=True)
+    with col3:
+        df = rb.getdf('supertrend-morning-sell')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (
+                    (
+                        (df['PCT_day_change_pre1'] > -0.7) & 
+                        (df['PCT_day_change_pre1'] < 0.7) &
+                        (df['PCT_day_change'] < -0.7) & 
+                        (df['PCT_day_change'] > -3) &
+                        (df['PCT_day_change'] < -1.3) & 
+                        (df['PCT_day_change'] > -2)
+                     ) |
+                    (
+                        (df['PCT_day_change_pre1'] < -1.3) & 
+                        (df['PCT_day_change_pre1'] > -2) &
+                        (df['PCT_change'] > -0.7) & 
+                        (df['PCT_change'] < 0.7) &
+                        (df['PCT_day_change'] > -0.7) & 
+                        (df['PCT_day_change'] < 0.7)
+                     )
+                ) &
+                (df['PCT_day_change_pre2'] < 0.7) &
+                (df['PCT_day_change_pre2'] > -0.7)
+                ]
+        except KeyError as e:
+            pass
+        rb.render(st, filtered_df, 'Supertrend Morning Sell', height=200, renderf10sell00=True)
+    with col4:
+        df = rb.getdf('09_30:checkChartSell/Buy-morningup(LastDaybeforeLT0-OR-MidacpCrossedMorningLow)')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (
+                    (
+                        (df['PCT_day_change_pre1'] > -0.7) & 
+                        (df['PCT_day_change_pre1'] < 0.7) &
+                        (df['PCT_day_change'] < -0.7) & 
+                        (df['PCT_day_change'] > -3) &
+                        (df['PCT_day_change'] < -1.3) & 
+                        (df['PCT_day_change'] > -2)
+                     ) |
+                    (
+                        (df['PCT_day_change_pre1'] < -1.3) & 
+                        (df['PCT_day_change_pre1'] > -2) &
+                        (df['PCT_change'] > -0.7) & 
+                        (df['PCT_change'] < 0.7) &
+                        (df['PCT_day_change'] > -0.7) & 
+                        (df['PCT_day_change'] < 0.7)
+                     )
+                ) &
+                (df['PCT_day_change_pre2'] < 0.7) &
+                (df['PCT_day_change_pre2'] > -0.7)
+                ]
+        except KeyError as e:
+            pass
+        rb.render(st, filtered_df, 'Crossed 2 Day Lows', height=200, renderf10sell00=True)
+    with col5:
+        df = rb.getdf('crossed-day-low')
+        filtered_df = df
+        try:
+            filtered_df = df[
+                (
+                    (
+                        (df['PCT_day_change_pre1'] > -0.7) & 
+                        (df['PCT_day_change_pre1'] < 0.7) &
+                        (df['PCT_day_change'] < -0.7) & 
+                        (df['PCT_day_change'] > -3) &
+                        (df['PCT_day_change'] < -1.3) & 
+                        (df['PCT_day_change'] > -2)
+                     ) |
+                    (
+                        (df['PCT_day_change_pre1'] < -1.3) & 
+                        (df['PCT_day_change_pre1'] > -2) &
+                        (df['PCT_change'] > -0.7) & 
+                        (df['PCT_change'] < 0.7) &
+                        (df['PCT_day_change'] > -0.7) & 
+                        (df['PCT_day_change'] < 0.7)
+                     )
+                ) &
+                (df['PCT_day_change_pre2'] < 0.7) &
+                (df['PCT_day_change_pre2'] > -0.7)
+                ]
+        except KeyError as e:
+            pass
+        rb.render(st, filtered_df, 'Crossed Day Lows', height=200, renderf10sell00=True)
+    
 
 if __name__ == '__main__':
     main()

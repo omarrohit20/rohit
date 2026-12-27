@@ -2679,10 +2679,11 @@ def _ensure_chart_preview_sidebar():
 # ------------------------------------------------ buy_all / sell_all cross rule
 # A scrip in BOTH chartlink.buy_all_processor and sell_all_processor:
 #   - both tables hit it in an opening slot (09:10/09:15/09:20/09:25) -> whole row struck out
-#   - else buy first, sell later -> whole row light green
-#   - else sell first, buy later -> whole row light red
-# Applied on every page/widget right after the base row colour, so every
-# column-specific rule (scrip green/red, mlData pink, f10 rows, ...) still wins.
+#   - else buy first, sell later -> whole row light red
+#   - else sell first, buy later -> whole row light green
+# Applied on every page/widget after the base row colour and the whole-row f10
+# rules, but before the column-specific rules (scrip green/red, mlData pink, ...),
+# so those single-column colours still win.
 _BS_CROSS_BUY = 'buy_all_processor'
 _BS_CROSS_SELL = 'sell_all_processor'
 _BS_CROSS_OPENING = (' 09:10:', ' 09:15:', ' 09:20:', ' 09:25:')
@@ -2726,7 +2727,7 @@ def buy_sell_cross_status():
 
 
 def apply_buy_sell_cross_row(row):
-    """Whole-row light green (buy then sell) / light red (sell then buy);
+    """Whole-row light red (buy then sell) / light green (sell then buy);
     nothing when the row is struck out (opening hit in both tables)."""
     styles = pd.Series('', index=row.index)
     try:
@@ -2737,9 +2738,9 @@ def apply_buy_sell_cross_row(row):
         if scrip in struck:
             return styles  # strike-out takes priority over the order colour
         if scrip in buy_then_sell:
-            styles[:] = _BS_CROSS_LIGHT_GREEN
-        elif scrip in sell_then_buy:
             styles[:] = _BS_CROSS_LIGHT_RED
+        elif scrip in sell_then_buy:
+            styles[:] = _BS_CROSS_LIGHT_GREEN
     except Exception:
         pass
     return styles
@@ -2824,8 +2825,6 @@ def render(st, df, name, height=110, color='NA', column_order=column_order_defau
         _news_preview.display_dataframe(st, df, height=height, column_order=column_order, column_config=column_conf, use_container_width=True, news_widget_id=news_widget_id)
     else:
         df_styled = highlight_category_row(df, color=color)
-        # buy_all/sell_all cross: before column rules so they keep priority.
-        df_styled = apply_buy_sell_cross(df_styled, df)
 
         if renderf10buy:
             df_styled = df_styled.apply(apply_f10_buy, axis=1)
@@ -2845,7 +2844,10 @@ def render(st, df, name, height=110, color='NA', column_order=column_order_defau
             df_styled = df_styled.apply(apply_f10_buy_01, axis=1)
         if 'Sell' in name and 'systemtime' in df.columns:
             df_styled = df_styled.apply(apply_f10_sell_01, axis=1)
-        
+
+        # buy_all/sell_all cross: after the whole-row f10 colours (so it wins over
+        # them), before the column rules below (so they keep priority).
+        df_styled = apply_buy_sell_cross(df_styled, df)
 
         
         if (not df.empty):
