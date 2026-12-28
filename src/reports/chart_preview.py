@@ -7,6 +7,7 @@ import streamlit as st
 from urllib.parse import quote
 
 PROVIDERS = [
+    "Market-lab",
     "TradingCharts",
     "TradingView",
     "Chartink",
@@ -17,6 +18,8 @@ PROVIDERS = [
 ]
 
 PROVIDER_TEMPLATES = {
+    # Market Lab's own stock-chart pop-up, served by mlchart/server.py (started on demand).
+    "Market-lab": "http://localhost:8811/chart?sym={scrip}",
     "TradingCharts": "https://tradingcharts.co/terminal?symbol={scrip}",
     "TradingView": "https://www.tradingview.com/chart/?symbol=NSE:{scrip}&interval={interval}",
     "Chartink": "https://chartink.com/stocks/{scrip_lower}.html",
@@ -28,7 +31,7 @@ PROVIDER_TEMPLATES = {
 _SESSION_ENABLED = "chart_preview_enabled"
 _SESSION_PROVIDER = "chart_preview_provider"
 _SESSION_CUSTOM = "chart_preview_custom_url"
-DEFAULT_PROVIDER = "TradingCharts"
+DEFAULT_PROVIDER = "Market-lab"
 
 # Internal col; header is blank so it looks like the default index
 _INDEX_COL = "_idx"
@@ -116,6 +119,15 @@ def _scrip_full_page_url(value):
     )
 
 
+def _ensure_mlchart_server():
+    """Market-lab links need mlchart/server.py; start it in the background if it is not up."""
+    try:
+        from mlchart import launcher
+        launcher.ensure_server()
+    except Exception as e:
+        print(f"mlchart server not started: {e}")
+
+
 def _underlying_df(data):
     if data is None or isinstance(data, str):
         return None
@@ -125,6 +137,8 @@ def _underlying_df(data):
 
 
 def _index_urls(df):
+    if current_template().startswith("http://localhost:8811/"):
+        _ensure_mlchart_server()
     urls = []
     scrips = df["scrip"].tolist() if "scrip" in df.columns else [None] * len(df)
     for i, scrip in enumerate(scrips):
@@ -132,8 +146,11 @@ def _index_urls(df):
         if not page:
             urls.append(None)
             continue
-        joiner = "&" if "?" in page else "?"
-        urls.append(f"{page}{joiner}_i={i}")
+        # Row number goes in the query string, before any #fragment
+        # (a #/route in a custom URL must stay clean).
+        base, sep, frag = page.partition("#")
+        joiner = "&" if "?" in base else "?"
+        urls.append(f"{base}{joiner}_i={i}{sep}{frag}")
     return urls
 
 

@@ -23,3 +23,6 @@ src/indian-trading-skills/myenv/*
 
 # superstar-holdings run log
 src/indian-trading-skills/skills/*/output/
+
+# Market Lab chart server log (reports/mlchart/launcher.py)
+src/reports/mlchart/server.log
