@@ -2291,15 +2291,32 @@ def _breakout_colour_enabled(coll_name):
     )
 
 
-# Breakout-Beey-2 / Breakout-Siill-2: when 09:15 + 09:20 + 09:25 records total >= 3,
-# or 09:20 + 09:25 + 09:30 records total >= 3, keep only scrips whose
-# PCT_day_change meets every bound below (Beey: -4.5 < x < -2; Siill: x > 2).
+# Breakout-Beey-2 / Breakout-Siill-2 busy-opening rule: when 09:15 + 09:20 + 09:25 records
+# total >= 3, or 09:20 + 09:25 + 09:30 records total >= 3, keep only records matching ANY
+# clause below (each clause's conditions must all hold), and always under the tail cap:
+#   Beey:  (-3 < PCT_day_change < -2
+#           or (-4 < PCT_day_change < -2 and lowTail > 1)
+#           or lowTail > 1.8)
+#          and lowTail < 3.5
+#   Siill: (2 < PCT_day_change < 3
+#           or (2 < PCT_day_change < 4 and highTail > 1)
+#           or highTail > 1.8)
+#          and highTail < 3.5
 _BREAKOUT2_OPENING_SLOTS = (' 09:15:', ' 09:20:', ' 09:25:')
 _BREAKOUT2_OPENING_SLOTS1 = (' 09:20:', ' 09:25:', ' 09:30:')
 _BREAKOUT2_OPENING_MIN = 3
-_BREAKOUT2_PCT_RULE = {
-    'Breakout-Beey-2': {'$lt': -2, '$gt': -4},
-    'Breakout-Siill-2': {'$gt': 2, '$lt': 4},
+_BREAKOUT2_RULE = {
+    # the tail cap (< 3.5) is part of every clause, so it holds whichever clause matches
+    'Breakout-Beey-2': [
+        {'PCT_day_change': {'$gt': -3, '$lt': -2}, 'lowTail': {'$lt': 3.5}},
+        {'PCT_day_change': {'$gt': -4, '$lt': -2}, 'lowTail': {'$gt': 1, '$lt': 3.5}},
+        {'lowTail': {'$gt': 1.8, '$lt': 3.5}},
+    ],
+    'Breakout-Siill-2': [
+        {'PCT_day_change': {'$gt': 2, '$lt': 3}, 'highTail': {'$lt': 3.5}},
+        {'PCT_day_change': {'$gt': 2, '$lt': 4}, 'highTail': {'$gt': 1, '$lt': 3.5}},
+        {'highTail': {'$gt': 1.8, '$lt': 3.5}},
+    ],
 }
 _BREAKOUT2_PCT_OPS = {
     '$lt': lambda s, v: s < v,
@@ -2319,24 +2336,29 @@ def breakout2_opening_heavy(coll_name):
 
 
 def breakout2_extra(coll_name):
-    """Extra Mongo filter for the collection: the PCT_day_change rule when heavy, else {}."""
-    rule = _BREAKOUT2_PCT_RULE.get(coll_name)
+    """Extra Mongo filter for the collection: the busy-opening rule ($or of the clauses) when heavy, else {}."""
+    rule = _BREAKOUT2_RULE.get(coll_name)
     if rule and breakout2_opening_heavy(coll_name):
-        return {'PCT_day_change': dict(rule)}
+        return {'$or': [{f: dict(ops) for f, ops in clause.items()} for clause in rule]}
     return {}
 
 
 def breakout2_filter_df(coll_name, df):
-    """Apply the same rule to a DataFrame of that collection."""
-    rule = _BREAKOUT2_PCT_RULE.get(coll_name)
+    """Apply the same rule to a DataFrame of that collection (a missing field fails its clause)."""
+    rule = _BREAKOUT2_RULE.get(coll_name)
     if df is None or not rule or not breakout2_opening_heavy(coll_name):
         return df
-    if 'PCT_day_change' not in df.columns:
-        return df.iloc[0:0]
-    pct = pd.to_numeric(df['PCT_day_change'], errors='coerce')
-    keep = pd.Series(True, index=df.index)
-    for op, val in rule.items():
-        keep &= _BREAKOUT2_PCT_OPS[op](pct, val)
+    keep = pd.Series(False, index=df.index)
+    for clause in rule:
+        ok = pd.Series(True, index=df.index)
+        for field, ops in clause.items():
+            if field not in df.columns:
+                ok &= False
+                continue
+            col = pd.to_numeric(df[field], errors='coerce')
+            for op, val in ops.items():
+                ok &= _BREAKOUT2_PCT_OPS[op](col, val).fillna(False)
+        keep |= ok
     return df[keep]
 
 
@@ -2381,9 +2403,8 @@ def apply_breakout_highlight_volume(row):
 
         # Green skipped when year5HighChange > 0; red skipped when year5LowChange < 0
         # (values from the Breakout-Beey-2 / Breakout-Siill-2 record).
-        # When 09:15+09:20+09:25 or 09:20+09:25+09:30 records total >= 3, only
-        # -4.5 < PCT_day_change < -2 (Beey) / PCT_day_change > 2 (Siill) are coloured
-        # (_BREAKOUT2_PCT_RULE).
+        # When 09:15+09:20+09:25 or 09:20+09:25+09:30 records total >= 3, only records
+        # matching the busy-opening rule are coloured (_BREAKOUT2_RULE).
         if _has_scrip(
             'Breakout-Beey-2', scrip,
             extra={'year5HighChange': {'$not': {'$gt': 0}}, **breakout2_extra('Breakout-Beey-2')}

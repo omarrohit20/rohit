@@ -993,9 +993,9 @@ def main():
         except KeyError as e:
             print("")
         if rb.len_ok(len(filtered_df) < 20):
-            rb.render(st, filtered_df, 'BreakHigh - Volume', color='LG')
+            rb.render(st, filtered_df, 'BreakHigh - Volume')
         else:
-            rb.render(st, empty_df, 'BreakHigh - Volume', color='LG')
+            rb.render(st, empty_df, 'BreakHigh - Volume')
     with col2:
         df = rb.getdf('morning-volume-breakout-buy')
         expected_columns = list(set(df.columns))
@@ -1055,9 +1055,9 @@ def main():
         except KeyError as e:
             print("")
         if rb.len_ok(len(filtered_df) < 20):
-            rb.render(st, filtered_df, 'ReversalBreakLow - Volume', color='LG')
+            rb.render(st, filtered_df, 'ReversalBreakLow - Volume')
         else:
-            rb.render(st, empty_df, 'ReversalBreakLow - volume', color='LG')
+            rb.render(st, empty_df, 'ReversalBreakLow - volume')
     with col3:
         df = rb.getdf('morning-volume-breakout-sell')
         expected_columns = list(set(df.columns))
@@ -1116,9 +1116,9 @@ def main():
         except KeyError as e:
             print("")
         if rb.len_ok(len(filtered_df) < 20):
-            rb.render(st, filtered_df, 'BreakLow - Volume', color='LG')
+            rb.render(st, filtered_df, 'BreakLow - Volume')
         else:
-            rb.render(st, empty_df, 'BreakLow - Volume', color='LG')
+            rb.render(st, empty_df, 'BreakLow - Volume')
     with col4:
         df = rb.getdf('morning-volume-breakout-sell')
         expected_columns = list(set(df.columns))
@@ -1176,9 +1176,9 @@ def main():
         except KeyError as e:
             print("")
         if rb.len_ok(len(filtered_df) < 20):
-            rb.render(st, filtered_df, 'ReversalBreakHigh - Volume', color='LG')
+            rb.render(st, filtered_df, 'ReversalBreakHigh - Volume')
         else:
-            rb.render(st, empty_df, 'ReversalBreakHigh - Volume', color='LG')
+            rb.render(st, empty_df, 'ReversalBreakHigh - Volume')
     
 
     col0, col1, col2, col3, col4, col5 = st.columns(6)
@@ -1238,7 +1238,7 @@ def main():
             ]
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'BreakHigh - Supertrend Morning Buy', color='LG', renderf10buy00=True)
+        rb.render(st, filtered_df, 'BreakHigh - Supertrend Morning Buy', renderf10buy00=True)
     with col1:
         df = rb.getdf('09_30:checkChartBuy/Sell-morningDown(LastDaybeforeGT0-OR-MidacpCrossedMorningHigh)')
         expected_columns = list(set(df.columns))
@@ -1295,7 +1295,7 @@ def main():
             ]
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'BreakHigh - Crossed 2 Day Highs', color='LG', renderf10buy00=True)
+        rb.render(st, filtered_df, 'BreakHigh - Crossed 2 Day Highs', renderf10buy00=True)
     with col2:
         df = rb.getdf('crossed-day-high')
         expected_columns = list(set(df.columns))
@@ -1352,7 +1352,7 @@ def main():
             ]
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'BreakHigh - Crossed Day Highs', color='LG', renderf10buy00=True)
+        rb.render(st, filtered_df, 'BreakHigh - Crossed Day Highs', renderf10buy00=True)
     with col3:
         df = rb.getdf('supertrend-morning-sell')
         expected_columns = list(set(df.columns))
@@ -1407,7 +1407,7 @@ def main():
             ]
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'BreakLow - Supertrend Morning Sell', color='LG', renderf10sell00=True)
+        rb.render(st, filtered_df, 'BreakLow - Supertrend Morning Sell', renderf10sell00=True)
     with col4:
         df = rb.getdf('09_30:checkChartSell/Buy-morningup(LastDaybeforeLT0-OR-MidacpCrossedMorningLow)')
         expected_columns = list(set(df.columns))
@@ -1462,7 +1462,7 @@ def main():
             ]
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'BreakLow - Crossed 2 Day Lows', color='LG', renderf10sell00=True)
+        rb.render(st, filtered_df, 'BreakLow - Crossed 2 Day Lows', renderf10sell00=True)
     with col5:
         df = rb.getdf('crossed-day-low')
         expected_columns = list(set(df.columns))
@@ -1517,7 +1517,7 @@ def main():
             ]
         except KeyError as e:
             print("")
-        rb.render(st, filtered_df, 'BreakLow - Crossed Day Lows', color='LG', renderf10sell00=True)
+        rb.render(st, filtered_df, 'BreakLow - Crossed Day Lows', renderf10sell00=True)
  
         
     

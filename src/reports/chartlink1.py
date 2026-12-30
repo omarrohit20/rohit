@@ -1044,7 +1044,7 @@ def main():
                     ]
             except KeyError as e:
                 print("")
-            rb.render(st, filtered_df, 'week2HighGT0 + crossed-day-high', height=200, color='LG')
+            rb.render(st, filtered_df, 'week2HighGT0 + crossed-day-high', height=200, color='G')
     with col2:
         df = rb.getdf('morning-volume-breakout-buy')
         filtered_df = df
@@ -1125,7 +1125,7 @@ def main():
                     ]
             except KeyError as e:
                 print("")
-            rb.render(st, filtered_df, 'week2LowLT0 + crossed-day-low', height=200, color='LG')
+            rb.render(st, filtered_df, 'week2LowLT0 + crossed-day-low', height=200, color='R')
     with col5:
         df = rb.getdf('morning-volume-breakout-sell')
         filtered_df = df

@@ -1985,7 +1985,7 @@ def main():
                 # (keys.isin(bullish)) &
                 # (~df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
                 ((abs(df['PCT_day_change']) > 0.5)) &
-                (df['PCT_day_change_pre2'] > -1) &
+                ((df['PCT_day_change_pre2'] > -1) | (df['lowTail'] > 1.8)) &
                 (~df['systemtime'].str.contains('12:', case=False, regex=True, na=False))
             ]
         except KeyError as e:
@@ -2022,7 +2022,7 @@ def main():
                 # (keys.isin(bearish)) &
                 # (df['systemtime'].str.contains('10:4', case=False, regex=True, na=False)) &
                 ((abs(df['PCT_day_change']) > 0.5)) &
-                (df['PCT_day_change_pre2'] < 1) &
+                (df['PCT_day_change_pre2'] < 1) | (df['highTail'] > 1.8) &
                 (~df['systemtime'].str.contains('12:', case=False, regex=True, na=False))
             ]
         except KeyError as e:
