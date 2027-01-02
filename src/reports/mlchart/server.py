@@ -51,10 +51,13 @@ closeChart = () => {};                       // the chart is the whole page: not
     SUB = [name(r.sector), name(r.industry)].filter(Boolean).join(" · ").toUpperCase();
     fillSub();
   }).catch(() => {});
-  // Layers on at open: Order block, Liquidity, VWAP and Trades (labShow turns Trades on).
-  // Fair value gaps and Structure start off; the buttons switch any layer.
-  Object.assign(LAY, {ob: true, liquidity: true, vwap: true, fvg: false, structure: false});
+  // Layers on at open: only Order block and VWAP. Fair value gaps, Structure,
+  // Liquidity and Trades start off; the buttons switch any layer.
+  Object.assign(LAY, {ob: true, vwap: true, fvg: false, structure: false, liquidity: false});
   labShow(sym, "candidate", "5m");
+  // labShow turns Trades on; loadChart reads it only after its first fetch, so
+  // switching it off here keeps trades off and tload() marks the button off.
+  LAY.trades = false;
 })();
 </script>
 """

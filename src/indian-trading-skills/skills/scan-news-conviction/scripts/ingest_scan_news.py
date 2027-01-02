@@ -584,6 +584,65 @@ def _ticker_in_title(title: str, scrip: str) -> bool:
     return False
 
 
+# Listed brokerages / research houses: their name in a headline is usually the
+# source of a call on another stock ("Motilal Oswal sees 49% upside in ...").
+BROKER_SCRIP_NAMES: dict[str, str] = {
+    "MOTILALOFS": r"Motilal\s+Oswal",
+    "ANANDRATHI": r"Anand\s+Rathi",
+    "ARSSBL": r"Anand\s+Rathi",
+    "JMFINANCIL": r"JM\s+Financial",
+    "NUVAMA": r"Nuvama",
+    "EMKAY": r"Emkay",
+    "GEOJITFSL": r"Geojit",
+    "IIFLCAPS": r"IIFL(?:\s+(?:Securities|Capital))?",
+    "CHOICEIN": r"Choice\s+(?:Broking|Institutional|International)",
+    "DAMCAPITAL": r"DAM\s+Capital",
+    "SMCGLOBAL": r"SMC(?:\s+Global)?",
+    "MONARCH": r"Monarch\s+Networth",
+    "LKPSEC": r"LKP(?:\s+Securities)?",
+    "ANGELONE": r"Angel\s+One",
+    "SHAREINDIA": r"Share\s+India",
+    "5PAISA": r"5paisa",
+}
+# Words after the broker name that make it a research / fund arm.
+_BROKER_ARM = (
+    r"(?:['\u2019]s)?(?:\s+(?:MF|AMC|Mutual\s+Fund|Securities|Institutional(?:\s+Equities)?|"
+    r"Financial\s+Services|Research|Wealth|PMS|analysts?|Broking|Capital))*"
+)
+_BROKER_CALL_VERB = (
+    r"(?:sees?|saw|says?|recommends?|picks?|bets?|stays?|is|are|retains?|maintains?|initiates?|"
+    r"upgrades?|downgrades?|rates?|raises?|cuts?|expects?|targets?|gives?|suggests?|likes?|"
+    r"prefers?|predicts?|projects?|estimates?|values?|reiterates?|turns?|remains?|upbeat|"
+    r"bullish|bearish|positive|negative|has)"
+)
+# The broker's own corporate news keeps the match ("Motilal Oswal Q3 profit ...").
+_BROKER_OWN_NEWS = (
+    r"(?:\s+Financial\s+Services)?(?:\s+Ltd\.?)?\s+(?:shares?|stock|Q[1-4]|results?|profit|net\s+profit|"
+    r"revenue|board|dividend|bonus|buyback|ipo|stake|acquires?|to\s+acquire|raises?\s+(?:Rs|\u20b9)|"
+    r"appoints?|ceo|md|promoters?)\b"
+)
+
+
+def broker_call_mention_only(title: str, scrip: str) -> bool:
+    """True when a brokerage scrip is named only as the source of a call or market
+    view ("top stock picks from Motilal Oswal", "Motilal Oswal Sees 49% Upside",
+    ": Motilal Oswal MF") and the headline is not about the broker itself."""
+    name = BROKER_SCRIP_NAMES.get((_norm_scrip(scrip) or ""))
+    if not name or not re.search(rf"\b{name}\b", title, re.I):
+        return False
+    if re.search(rf"\b{name}{_BROKER_OWN_NEWS}", title, re.I):
+        return False
+    call = (
+        rf"\b{name}{_BROKER_ARM}\s+{_BROKER_CALL_VERB}\b"
+        rf"|\b(?:from|by|per|according\s+to|via|says)\s+{name}\b"
+        rf"|:\s*{name}{_BROKER_ARM}\s*(?:-|$)"
+        rf"|\b(?:does|did|do)\s+{name}\b"
+        rf"|\b{name}\b.{{0,60}}\b(?:target\s+price|upside|downside|buy\s+call|sell\s+call|"
+        rf"estimates|top\s+picks?|stock\s+picks?|rating)\b"
+    )
+    return bool(re.search(call, title, re.I))
+
+
 def headline_targets_scrip(title: str, scrip: str, company: str = "") -> bool:
     """Strict match used by every scan-news path: the title must name this company.
 
@@ -599,6 +658,8 @@ def headline_targets_scrip(title: str, scrip: str, company: str = "") -> bool:
     title = (title or "").strip()
     if not title:
         return False
+    if scrip and broker_call_mention_only(title, scrip):
+        return False  # "Motilal Oswal sees 49% upside in X": the broker, not the subject
     if scrip and _ticker_in_title(title, scrip):
         return True
     words = _company_name_words(company)
@@ -616,7 +677,18 @@ def headline_targets_scrip(title: str, scrip: str, company: str = "") -> bool:
         if real == 2:
             break
     if real == 2 and _title_has_phrase(title, " ".join(phrase)):
-        return True
+        lead = words[0].lower()
+        if lead not in COMMON_WORD_FIRST_NAMES and lead not in GENERIC_COMPANY_SHORT_TOKENS:
+            return True
+        # Generic lead word ("Life Insurance" Corporation of India): a capitalised
+        # word right before it names another company ("HDFC Life Insurance",
+        # "SBI Life Insurance"), so only an unprefixed mention counts.
+        pat = r"\b" + r"\s+".join(re.escape(w) for w in phrase) + r"\b"
+        for m in re.finditer(pat, title, re.I):
+            # Only a word directly before it ("HDFC Life"), not a list ("India, Solar ...").
+            prev = re.search(r"([A-Za-z&][\w&.'\u2019-]*)\s+$", title[: m.start()])
+            if not prev or not prev.group(1)[0].isupper():
+                return True
 
     first = words[0]
     fl = first.lower()
@@ -667,7 +739,11 @@ FUNDAMENTAL_NOUN_RE = re.compile(
     r"\b(profit|pat|revenue|sales|income|ebitda|margins?|earnings|eps|orders?|order\s+book|"
     r"loans?|advances|deposits?|aum|premiums?|production|output|volumes?|dispatch(?:es)?|"
     r"deliveries|bookings|exports?|imports?|dividend|capex|guidance|subscribers?|gmv|nii|nim|"
-    r"disbursements?|collections?|traffic|capacity)\b",
+    r"disbursements?|collections?|traffic|capacity|"
+    r"holdings?|shareholding|stake|promoters?|pledge[sd]?|ownership|"
+    # results and sector metrics: insurance VNB/APE, bank NPA/CASA, telecom ARPU, ...
+    r"results?|vnb|ape|nav|opm|gnpa|nnpa|npas?|casa|arpu|occupancy|realis(?:ation|ations)|"
+    r"realiz(?:ation|ations)|throughput|footfalls?|same[\s-]store)\b",
     re.I,
 )
 FORWARD_LOOKING_RE = re.compile(
@@ -685,7 +761,22 @@ STALE_OR_TIP_HEADLINE_RE = re.compile(
     r"|\bin\s+\d+\s+(?:sessions|trading\s+days|days|weeks)\b|\b(?:sessions?|days?)\s+in\s+a\s+row\b"
     r"|\btechnical\s+(?:view|picks?|chart|analysis|outlook)\b"
     r"|\bchartbild\b|\btradingview\b"
-    r"|\btop\s+\d+\s+stocks?\b|\bbest\s+(?:performing|all[\s-]?round)\b|\bwinners?\s+and\s+losers?\b",
+    r"|\btop\s+\d+\s+stocks?\b|\bbest\s+(?:performing|all[\s-]?round)\b|\bwinners?\s+and\s+losers?\b"
+    # "Stock Picks Today: ... On Brokerages' Radar", "among top stock picks from ..."
+    r"|\b(?:top\s+)?stock\s+picks?\b|\bon\s+brokerages?['\u2019]?\s+radar\b"
+    # Finished move without a %: "BSE shares rise as new fees kick in",
+    # "Explained - Why shares of Delhivery and Shadowfax sold-off on Friday".
+    r"|\bshares?\s+(?:rise|rises|rose|fall|falls|fell|jump|jumps|jumped|surge|surges|surged|"
+    r"slump|slumps|slumped|rally|rallies|rallied|gain|gains|gained|drop|drops|dropped|"
+    r"decline|declines|declined|tank|tanks|tanked|climb|climbs|climbed|sink|sinks|sank|"
+    r"plunge|plunges|plunged|soar|soars|soared|slip|slips|slipped|crash|crashes|crashed)\s+(?:as|after|on)\b"
+    r"|\bwhy\s+(?:the\s+)?shares?\s+of\b|\bsold[\s-]?off\s+on\s+(?:mon|tues|wednes|thurs|fri|satur|sun)day\b"
+    # "falls to Rs 294.60 after buyback pause", "hits Rs 1,893.60 amid eight-session
+    # sell-off" (a price, not "Rs 500 crore" of business).
+    r"|\b(?:falls?|fell|rises?|rose|slips?|slipped|jumps?|jumped|drops?|dropped|climbs?|climbed|"
+    r"hits?|tumbles?|tumbled|surges?|surged)\s+(?:to\s+)?(?:\u20b9|rs\.?\s*)\s*[\d,]+(?:\.\d+)?(?![\d,.])"
+    r"(?!\s*(?:crore|cr\b|lakh|bn|billion|mn|million|thousand|k\b|b\b|m\b))"
+    r"|\b[\w-]+[\s-]sessions?\s+(?:sell[\s-]?off|rally|fall|decline|gain|winning|losing)\b",
     re.I,
 )
 
@@ -762,7 +853,9 @@ NO_IMPACT_RULES: tuple[tuple[str, re.Pattern], ...] = (
             r"|\bcorrigendum\b|\bnewspaper\s+(?:advertisement|publication)\b|\btrading\s+window\b"
             r"|\bshare\s+certificates?\b|\bphysical\s+share\s+transfer\b|\besg\s+rating\b"
             r"|\b(?:goes|go)\s+live\b|\bdigiti[sz]e\b|\bsap\s+ariba\b"
-            r"|\bseeks?\s+(?:an?\s+)?(?:fast[\s-]?track|early|urgent)\s+hearing\b",
+            r"|\bseeks?\s+(?:an?\s+)?(?:fast[\s-]?track|early|urgent)\s+hearing\b"
+            # "HDFC Life files BRSR for FY 2025-26"
+            r"|\bBRSR\b|\bbusiness\s+responsibility\s+(?:and\s+sustainability\s+)?report\b",
             re.I,
         ),
     ),
@@ -773,6 +866,101 @@ NO_IMPACT_RULES: tuple[tuple[str, re.Pattern], ...] = (
             r"|\b[A-Z][\w-]*\s+(?:Inc|plc|PLC|N\.V)\b"
             r"|\b(?:[Mm]otley\s+[Ff]ool|kalkine\.ca|Kalkine\s+Media|Globe\s+and\s+Mail|Barchart|"
             r"Yahoo\s+Finance\s+(?:UK|Australia|Canada)|Benzinga|MarketBeat|Zacks)\b"
+        ),
+    ),
+    (
+        # "Waaree Energies stock performance in 2026: Returns and 2027 Outlook",
+        # "Persistent Systems Stock: Price, Balance Sheet and Valuation",
+        # "Compare MANAPPURAM FINANCE with Crest Ventures"
+        "stock profile / comparison",
+        re.compile(
+            r"\bstock\s+performance\s+in\s+\d{4}\b|\breturns\s+and\s+\d{4}\s+outlook\b"
+            r"|\bprice,?\s+balance\s+sheet\b|\bbalance\s+sheet\s+and\s+valuation\b"
+            r"|^\s*compare\b|\bcompare\s+.{0,60}\bwith\b"
+            # "HDFC Life Share Price Analysis 2027: Q2 Results, Levels and Risks - Univest"
+            r"|\bshare\s+price\s+(?:analysis|target\s+\d{4})\b|\bprice\s+analysis\s+\d{4}\b"
+            r"|\blevels\s+and\s+risks\b",
+            re.I,
+        ),
+    ),
+    (
+        # "HDFC Life Insurance Q3 Results: Date, Time, Dividend News, Earnings Call
+        # Schedule And More": a calendar explainer, not the results themselves.
+        "results schedule explainer",
+        re.compile(
+            r"\bresults?:?\s+date,?\s+time\b|\bdate,\s*time\b.{0,40}\b(?:results?|earnings|dividend)\b"
+            r"|\bearnings\s+call\s+schedule\b|\bresults?\s+(?:calendar|schedule)\b",
+            re.I,
+        ),
+    ),
+    (
+        # "Open Interest Surge Amid Mixed Technical Signals", "Rs 13,500 Calls on
+        # Maruti ... See Heavy Activity — What the Strike Price Tells You",
+        # "Golden Cross Confirmed: Do ... Technical Indicators Agree?"
+        "derivatives / technical signal",
+        re.compile(
+            r"\bopen\s+interest\b|\bheavy\s+(?:options?\s+)?activity\b|\bstrike\s+price\b"
+            r"|\b(?:calls?|puts?)\s+on\s+[A-Z]|\b(?:golden|death)\s+cross\b"
+            r"|\btechnical\s+(?:indicators?|signals?|rating|score|parameters|trend|strength|downgrade|upgrade)\b"
+            r"|\bmixed\s+(?:technical|market)\s+signals\b|\bmixed\s+technicals\b"
+            r"|\b(?:bearish|bullish|mixed)\s+(?:near[\s-]term\s+|short[\s-]term\s+)?signals\b",
+            re.I,
+        ),
+    ),
+    (
+        # "BSE tops global IPO rankings ...", "BSE retains global IPO exchange crown",
+        # "BSE gains options premium market share from NSE in December; check turnover trends"
+        "rankings / monthly statistics",
+        re.compile(
+            r"\btops?\s+global\b|\bretains?\s+global\b"
+            r"|\bipo\s+(?:listings?|rankings?|league\s+table|(?:exchange\s+)?crown)\b"
+            r"|\bexchange\s+crown\b|\bturnover\s+trends\b|\bcheck\s+turnover\b"
+            r"|\bmarket\s+share\b.{0,40}\bin\s+(?:january|february|march|april|may|june|july|"
+            r"august|september|october|november|december)\b",
+            re.I,
+        ),
+    ),
+    (
+        # "Vaswani Industries gets BSE, NSE listing nod", "Sagar Defence Shares List At
+        # 7% Premium On BSE, NSE": the exchange is only where a stock is listed.
+        "exchange listing mention",
+        re.compile(
+            r"\bBSE\W+(?:and\s+)?NSE\b|\bNSE\W+(?:and\s+)?BSE\b"
+            r"|\b(?:list(?:s|ed|ing)?|debut|stake|shares?|sells?|sold|buys?|bought|"
+            r"block\s+deals?|bulk\s+deals?|trades?|traded)\b.{0,40}\bon\s+(?:the\s+)?(?:BSE|NSE)\b"
+            r"|\bBSE\s+SME\b|\bNSE\s+Emerge\b|\bjoin\s+hands\b",
+            re.I,
+        ),
+    ),
+    (
+        # "Bharat Petroleum promotes nine employees to Executive Director roles",
+        # "BPCL Senior Management Change: Key Roles Shift", "... Approval for ED Appointment"
+        "junior management change",
+        re.compile(
+            r"\bexecutive\s+directors?\s+roles?\b|\bED\s+appointment\b|\bappointment\s+of\s+ED\b"
+            r"|\bsenior\s+management\s+change\b|\bkey\s+roles?\s+shift\b"
+            r"|\bpromotes?\s+.{0,30}\bemployees\b",
+            re.I,
+        ),
+    ),
+    (
+        # "MCX subsidiary pays ₹1 crore disincentive for Oct 2026 technical glitches":
+        # a small regulatory charge for a past glitch. A live outage / trading halt
+        # ("NSE faces technical glitch, trading halted") is not matched and stays scored.
+        "minor penalty / disincentive",
+        re.compile(
+            r"\bdisincentives?\b"
+            r"|\b(?:pays?|paid|levie[sd])\b.{0,40}\b(?:penalty|fine)\b.{0,40}\bglitch(?:es)?\b",
+            re.I,
+        ),
+    ),
+    (
+        # "BSE Ltd website data gaps persist despite 99.94% uptime - Multibagg AI".
+        # Not a source ban: Multibagg AI also carries real order / buyback news.
+        "website / data quality",
+        re.compile(
+            r"\bwebsite\s+data\s+gaps\b|\b\d+(?:\.\d+)?%\s+uptime\b",
+            re.I,
         ),
     ),
 )
@@ -810,8 +998,12 @@ def stale_or_tip_reason(title: str) -> str:
     reason = no_impact_reason(title)
     if reason:
         return reason
-    m = STALE_OR_TIP_HEADLINE_RE.search(title)
-    if m:
+    for m in STALE_OR_TIP_HEADLINE_RE.finditer(title):
+        # "Net Profit Surges to Rs 6.6B": a business number, not a share price.
+        if re.search(r"(?:\u20b9|\brs\b)", m.group(0), re.I) and FUNDAMENTAL_NOUN_RE.search(
+            title[max(0, m.start() - 30): m.end()]
+        ):
+            continue
         return m.group(0).strip()
     for pm in PRICE_MOVE_RE.finditer(title):
         window = title[max(0, pm.start() - 30): pm.end()]

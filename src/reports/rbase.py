@@ -793,9 +793,11 @@ _EXTRA_DATA_FILTER_CHOICES = (
     _UPTREND_ONLY,
     _DOWNTREND_ONLY,
 )
+# Applied in render() (it needs the table's name): see filter_df_after_0935.
+AFTER_0935_FILTER = "Only stocks after 09:35 (plus Check-News / Breakout-2 coloured; AllProcessor tables)"
 # Not a row filter: makes every report's `if len(...) <op> N:` render gate pass (see len_ok).
 SKIP_ROW_COUNT_CHECKS = "Skip row-count checks (always show)"
-_EXTRA_DATA_FILTER_CHOICES = _EXTRA_DATA_FILTER_CHOICES + (SKIP_ROW_COUNT_CHECKS,)
+_EXTRA_DATA_FILTER_CHOICES = _EXTRA_DATA_FILTER_CHOICES + (AFTER_0935_FILTER, SKIP_ROW_COUNT_CHECKS)
 DATA_FILTER_CHOICES = DCH_BAND_CHOICES + _EXTRA_DATA_FILTER_CHOICES
 _DCH_BAND_CHOICE_SET = frozenset(DCH_BAND_CHOICES)
 _DCH_ABS_GT_BAND_THRESHOLDS = (
@@ -1617,7 +1619,9 @@ def render_scrip_index_sidebar():
             on_change=persist_sidebar_prefs,
             help="Dch bands: keep rows matching any selected band (OR). Other rules apply together (AND). "
             "'Skip row-count checks' ignores each table's minimum/maximum row-count gate and always "
-            "shows the filtered rows. Empty = show all.",
+            "shows the filtered rows. 'Only stocks after 09:35' hides rows with systemtime 09:35 or "
+            "earlier unless the Check-News or Breakout-Beey-2 / Breakout-Siill-2 rule colours the "
+            "scrip; BuyAllProcessor / SellAllProcessor tables are not filtered. Empty = show all.",
         )
         st.sidebar.multiselect(
             "Exclude by market cap (crores)",
@@ -2801,11 +2805,62 @@ def apply_buy_sell_cross(df_styled, df):
     return df_styled
 
 
+_AFTER_0935_MIN = 9 * 60 + 35
+_CHECK_NEWS_SCRIP_BG = ('#E0FFDE', '#FCCFD2')      # apply_breakout_highlight scrip colours
+
+
+def _scrip_coloured_by_breakout_rules(row):
+    """True when the scrip cell gets the Check-News light green / pink colour
+    (apply_breakout_highlight) or the Breakout-Beey-2 / Breakout-Siill-2 colour
+    (apply_breakout_highlight_volume)."""
+    try:
+        sty = str(apply_breakout_highlight(row).get('scrip', '') or '')
+        if any(c.lower() in sty.lower() for c in _CHECK_NEWS_SCRIP_BG):
+            return True
+    except Exception:
+        pass
+    try:
+        if str(apply_breakout_highlight_volume(row).get('scrip', '') or '').strip():
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def filter_df_after_0935(df, name):
+    """Data filtering 'Only stocks after 09:35': keep rows whose systemtime is after 09:35;
+    earlier rows (09:35 and before) stay only when the Check-News or
+    Breakout-Beey-2 / Breakout-Siill-2 rules colour their scrip.
+    Tables named ...BuyAllProcessor... / ...SellAllProcessor... are left as they are.
+    Rows with no readable systemtime are kept."""
+    try:
+        if AFTER_0935_FILTER not in current_data_filters():
+            return df
+        if df is None or getattr(df, 'empty', True) or 'systemtime' not in df.columns:
+            return df
+        if 'BuyAllProcessor' in str(name) or 'SellAllProcessor' in str(name):
+            return df
+        hm = df['systemtime'].astype(str).str.extract(r'(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?\s*$')
+        mins = pd.to_numeric(hm[0], errors='coerce') * 60 + pd.to_numeric(hm[1], errors='coerce')
+        early = (mins <= _AFTER_0935_MIN).fillna(False)      # 09:35 and before; blank time is kept
+        if not early.any():
+            return df
+        keep = ~early
+        for i in df.index[early]:
+            if _scrip_coloured_by_breakout_rules(df.loc[i]):
+                keep.loc[i] = True
+        return df[keep]
+    except Exception as e:
+        print(f"after-09:35 filter skipped: {e}")
+        return df
+
+
 def render(st, df, name, height=110, color='NA', column_order=column_order_default, column_conf=column_config_default, renderml=False, renderf10buy=False, renderf10sell=False, f10=0, renderf10buy00=False, renderf10sell00=False, renderf10buy01=False, renderf10sell01=False, applyBreakOut=False, dontapplybreakout=False, noColourFilter=False):
     _ensure_chart_preview_sidebar()
     caller = inspect.currentframe().f_back
     news_widget_id = f"{caller.f_code.co_filename}:{caller.f_lineno}:{name}"
     df = filter_df_by_scrip_index(df)
+    df = filter_df_after_0935(df, name)
     df = _news_preview.sort_dataframe_by_news(st, df, news_widget_id)
     st.write("********"+ name + "********")
     # try:
@@ -2941,6 +2996,7 @@ def render_sandlterm_data(st, df, name, height=200, color='NA', column_order=col
     caller = inspect.currentframe().f_back
     news_widget_id = f"{caller.f_code.co_filename}:{caller.f_lineno}:{name}"
     df = filter_df_by_scrip_index(df)
+    df = filter_df_after_0935(df, name)
     # Newest signal date first for all sandlterm widgets
     if df is not None and not df.empty and 'date' in df.columns:
         df = df.copy()
